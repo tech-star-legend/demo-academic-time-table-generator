@@ -10,6 +10,8 @@ import {
 type NavItem = { label: string; icon: typeof LayoutDashboard };
 type Assignment = { subject: string; faculty: string; room: string; tone: string; locked?: boolean };
 type Slot = { day: string; index: number; item: Assignment };
+type OtherClassSlot = { className: string; day: string; index: number; item: Assignment };
+type ChangePreview = Slot & { repairs: OtherClassSlot[] };
 
 const primaryNav: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -29,13 +31,18 @@ const periods = [
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const subjects = ["Java Programming", "Database Systems", "Computer Networks", "Mathematics", "Operating Systems"];
-const facultyMembers = ["S. Karthik", "R. Priya", "M. Arun", "P. Meena", "K. Divya"];
+const facultyMembers = ["S. Karthik", "R. Priya", "M. Arun", "P. Meena", "K. Divya", "A. Nisha"];
 const rooms = ["Lab 02", "Room 204", "Room 205", "Lab 01"];
+const otherClassName = "Information Technology · Semester V · Section A";
+const initialOtherClassSlots: OtherClassSlot[] = [
+  { className: otherClassName, day: "Monday", index: 0, item: { subject: "Web Technology", faculty: "R. Priya", room: "Room 205", tone: "blue" } },
+  { className: otherClassName, day: "Tuesday", index: 0, item: { subject: "Software Engineering", faculty: "M. Arun", room: "Room 205", tone: "amber" } },
+];
 
 const initialSchedule: Record<string, Assignment[]> = {
   Monday: [
     { subject: "Java Programming", faculty: "S. Karthik", room: "Lab 02", tone: "violet" },
-    { subject: "Database Systems", faculty: "R. Priya", room: "Room 204", tone: "blue" },
+    { subject: "Database Systems", faculty: "A. Nisha", room: "Room 204", tone: "blue" },
     { subject: "Computer Networks", faculty: "M. Arun", room: "Room 204", tone: "amber" },
     { subject: "Java Programming", faculty: "S. Karthik", room: "Lab 02", tone: "violet" },
     { subject: "Mathematics", faculty: "P. Meena", room: "Room 204", tone: "green" },
@@ -88,7 +95,8 @@ function App() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Slot | null>(null);
   const [draft, setDraft] = useState<Assignment | null>(null);
-  const [preview, setPreview] = useState<Slot | null>(null);
+  const [preview, setPreview] = useState<ChangePreview | null>(null);
+  const [otherClassSlots, setOtherClassSlots] = useState<OtherClassSlot[]>(initialOtherClassSlots);
 
   const visibleDays = showAllDays ? days : [selectedDay];
   const filteredCount = useMemo(() => days.reduce((total, day) => total + schedule[day].filter(item =>
@@ -105,7 +113,39 @@ function App() {
   const handleGenerate = () => setNotice("Demo mode: timetable generation will be connected to the Java scheduling engine in a later phase.");
   const saveDraft = () => {
     if (!editing || !draft) return;
-    setPreview({ day: editing.day, index: editing.index, item: draft });
+    const repairs: OtherClassSlot[] = [];
+    const colliding = otherClassSlots.filter(slot =>
+      slot.day === editing.day && slot.index === editing.index &&
+      (slot.item.faculty === draft.faculty || slot.item.room === draft.room)
+    );
+    for (const conflict of colliding) {
+      if (conflict.item.locked) {
+        setNotice("No valid repair: a conflicting assignment in " + conflict.className + " is locked. Unlock it or choose another assignment.");
+        return;
+      }
+      let destination: { day: string; index: number } | null = null;
+      for (const day of days) {
+        for (let index = 0; index < periods.length; index++) {
+          const occupiedByOther = otherClassSlots.some(slot =>
+            !(slot.className === conflict.className && slot.day === conflict.day && slot.index === conflict.index) &&
+            slot.day === day && slot.index === index
+          );
+          const primary = schedule[day][index];
+          const overlapsPrimary = primary.faculty === conflict.item.faculty || primary.room === conflict.item.room;
+          if (!occupiedByOther && !overlapsPrimary) {
+            destination = { day, index };
+            break;
+          }
+        }
+        if (destination) break;
+      }
+      if (!destination) {
+        setNotice("No valid repair found. The proposed change would create a hard-constraint conflict. The timetable was not changed.");
+        return;
+      }
+      repairs.push({ ...conflict, day: destination.day, index: destination.index });
+    }
+    setPreview({ day: editing.day, index: editing.index, item: draft, repairs });
     setEditing(null);
   };
   const confirmChange = () => {
@@ -114,7 +154,15 @@ function App() {
       ...current,
       [preview.day]: current[preview.day].map((item, index) => index === preview.index ? { ...preview.item, tone: toneFor(preview.item.subject) } : item)
     }));
-    setNotice("Assignment updated in this browser session. This demo has not yet run the constraint-repair engine.");
+    if (preview.repairs.length) {
+      setOtherClassSlots(current => current.map(slot => {
+        const repair = preview.repairs.find(item => item.className === slot.className && item.day === slot.day && item.index === slot.index);
+        return repair ? { ...slot, day: repair.day, index: repair.index } : slot;
+      }));
+      setNotice("Change applied with " + preview.repairs.length + " automatic rescheduling repair(s). Review the affected class activity.");
+    } else {
+      setNotice("Assignment updated. No cross-class faculty or room conflict was detected.");
+    }
     setPreview(null);
   };
   const toggleLock = (day: string, index: number) => {
@@ -197,7 +245,7 @@ function App() {
             </article>
             <aside className="right-column">
               <article className="panel generation-card"><div className="generation-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="sparkle-bubble"><WandSparkles size={22} /></div></div><div className="section-kicker">SMART SCHEDULING</div><h3>Build a better-balanced week.</h3><p>Generate a draft schedule while respecting faculty, classroom and class constraints.</p><button className="btn-primary full-width" onClick={handleGenerate}><Sparkles size={16} /> Start generation</button><div className="generation-note"><ShieldCheck size={14} /> Hard constraints come first</div></article>
-              <article className="panel activity-card"><div className="activity-heading"><div><div className="section-kicker">QUICK GUIDE</div><h3>Slot management</h3></div><div className="activity-icon purple"><Pencil size={15} /></div></div><div className="guide-row"><Pencil size={14} /><span>Click a timetable slot to edit its subject, faculty or room.</span></div><div className="guide-row"><LockKeyhole size={14} /><span>Lock approved assignments to protect them from future changes.</span></div><div className="guide-row"><RotateCcw size={14} /><span>Restore an edited slot to its original sample value.</span></div><div className="demo-disclaimer"><AlertCircle size={14} /> Changes are temporary demo data in this browser.</div></article>
+              <article className="panel activity-card"><div className="activity-heading"><div><div className="section-kicker">QUICK GUIDE</div><h3>Slot management</h3></div><div className="activity-icon purple"><Pencil size={15} /></div></div><div className="guide-row"><Pencil size={14} /><span>Click a timetable slot to edit its subject, faculty or room.</span></div><div className="guide-row"><LockKeyhole size={14} /><span>Lock approved assignments to protect them from future changes.</span></div><div className="guide-row"><RotateCcw size={14} /><span>Restore an edited slot to its original sample value.</span></div><div className="guide-row"><ShieldCheck size={14} /><span>Cross-class conflict checking monitors a second sample class and proposes a safe open period for affected assignments.</span></div><div className="demo-disclaimer"><AlertCircle size={14} /> Prototype repair logic uses sample data; full department-wide solver comes later.</div></article>
             </aside>
           </section>
           <footer className="page-footer"><span>Schedulr <span className="footer-dot">·</span> Academic Timetable Planning System</span><span>DEMO ENVIRONMENT <span className="footer-dot">·</span> Version 0.2.0</span></footer>
@@ -219,7 +267,7 @@ function App() {
       {preview && <div className="modal-backdrop"><section className="editor-modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <div className="modal-heading"><div><div className="section-kicker">CHANGE REVIEW</div><h2 id="preview-title">Review assignment update</h2><p>{preview.day} · {periods[preview.index].label}</p></div><button className="modal-close" onClick={() => setPreview(null)} aria-label="Close"><X size={18} /></button></div>
         <div className="comparison-grid"><div><span className="comparison-label">CURRENT ASSIGNMENT</span><strong>{schedule[preview.day][preview.index].subject}</strong><span>{schedule[preview.day][preview.index].faculty}</span><small>{schedule[preview.day][preview.index].room}</small></div><div className="comparison-arrow"><ChevronRight size={18} /></div><div className="proposed-assignment"><span className="comparison-label">PROPOSED ASSIGNMENT</span><strong>{preview.item.subject}</strong><span>{preview.item.faculty}</span><small>{preview.item.room}</small></div></div>
-        <div className="preview-note"><AlertCircle size={16} /> This first frontend milestone updates the selected slot only. Automatic conflict detection and rescheduling will be implemented with the scheduling logic in the next milestone.</div>
+        {preview.repairs.length > 0 ? <div className="repair-list"><div className="repair-list-title"><Check size={15} /> Automatic repair proposed ({preview.repairs.length})</div>{preview.repairs.map((repair, index) => <div className="repair-row" key={repair.className + repair.day + repair.index}><strong>{repair.className}</strong><span>{repair.item.subject} · {repair.item.faculty} · {repair.item.room}</span><small>Moved from {editing ? editing.day : "Monday"} / Period 01 to {repair.day} / {periods[repair.index].label}</small></div>)}</div> : <div className="preview-note"><ShieldCheck size={16} /> No cross-class faculty or classroom conflict was found. Hard-constraint checks passed for this sample change.</div>}
         <div className="modal-actions"><button className="btn-soft" onClick={() => setPreview(null)}>Cancel</button><button className="btn-primary" onClick={confirmChange}><Check size={15} /> Confirm change</button></div>
       </section></div>}
     </div>
