@@ -130,16 +130,16 @@ function App() {
   const selectedClassHours = subjectRecords.filter(item => item.className === subjectClass && item.id !== editingSubjectId).reduce((total, item) => total + item.weeklyHours, 0);
   const resetSubjectForm = () => {
     setSubjectName("");
-    setSubjectStaff(facultyMembers[0] ? [facultyMembers[0]] : []);
+    setSubjectStaff(facultyMembers[0] ? [facultyMembers[0]] : [""]);
     setSubjectHours("5");
     setEditingSubjectId(null);
   };
   const saveSubject = () => {
     const name = subjectName.trim();
     const hours = Number(subjectHours);
-    const assignedFaculty = subjectStaff.filter(staff => facultyMembers.includes(staff));
-    if (!subjectClass || !name || !assignedFaculty.length || !Number.isInteger(hours) || hours < 1 || hours > 30) {
-      setNotice("Enter a subject name, select at least one staff member, and allot between 1 and 30 weekly hours.");
+    const assignedFaculty = subjectStaff;
+    if (!subjectClass || !name || !assignedFaculty.length || assignedFaculty.some(staff => !facultyMembers.includes(staff)) || !Number.isInteger(hours) || hours < 1 || hours > 30 || assignedFaculty.length > hours) {
+      setNotice("Complete every staff selection. Select at least one staff member, and ensure the number of staff does not exceed the weekly hours.");
       return;
     }
     if (selectedClassHours + hours > 30) {
@@ -157,7 +157,7 @@ function App() {
     }
     const record: SubjectRecord = { id: editingSubjectId ?? Date.now(), className: subjectClass, name, faculty: assignedFaculty, weeklyHours: hours };
     setSubjectRecords(current => editingSubjectId === null ? [...current, record] : current.map(item => item.id === editingSubjectId ? record : item));
-    setNotice("Subject details saved. Staff periods have been distributed using their estimated workload across the other registered classes.");
+    setNotice("Subject details saved. The timetable generator will allocate the required periods among the selected eligible staff.");
     resetSubjectForm();
   };
   const filteredCount = useMemo(() => days.reduce((total, day) => total + schedule[day].filter(item =>
@@ -285,7 +285,7 @@ function App() {
                 <label className="field-label">Class<select value={subjectClass} onChange={event => setSubjectClass(event.target.value)}>{classes.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
                 <label className="field-label">Subject name<input value={subjectName} onChange={event => setSubjectName(event.target.value)} placeholder="e.g. Mathematics" /></label>
                 <label className="field-label">Weekly hours<input type="number" min="1" max="30" value={subjectHours} onChange={event => setSubjectHours(event.target.value)} /><small>Out of 30 periods per class per week</small></label>
-                <div className="field-label staff-picker-field"><span>Assigned staff members</span><div className="staff-picker-list">{facultyMembers.map(person => <label className="staff-picker-option" key={person}><input type="checkbox" checked={subjectStaff.includes(person)} onChange={event => setSubjectStaff(current => event.target.checked ? [...current, person] : current.filter(name => name !== person))} /><span>{person}</span></label>)}</div><small>Select all staff members eligible to handle this subject. You can add more staff in Faculty Management.</small></div>
+                <div className="field-label staff-picker-field"><span>Staff members</span><div className="subject-staff-rows">{subjectStaff.map((staff,index)=><div className="subject-staff-row" key={index}><select value={staff} onChange={event=>setSubjectStaff(current=>current.map((value,row)=>row===index?event.target.value:value))}><option value="">Select staff member</option>{facultyMembers.filter(person=>person===staff||!subjectStaff.includes(person)).map(person=><option key={person} value={person}>{person}</option>)}</select>{subjectStaff.length>1&&<button type="button" className="text-action" onClick={()=>setSubjectStaff(current=>current.filter((_,row)=>row!==index))}>Remove</button>}</div>)}</div><button type="button" className="btn-soft add-staff-button" disabled={subjectStaff.length>=Number(subjectHours)||subjectStaff.length>=facultyMembers.length} onClick={()=>setSubjectStaff(current=>[...current,""])}>+ Add staff member</button><small>Add one staff member at a time. Maximum staff members: {Number(subjectHours)||0} (weekly hours).</small></div>
               </div>
               <div className="subject-form-footer"><span>Class weekly load: {selectedClassHours} / 30 periods already assigned · {30 - selectedClassHours} remaining. Staff share the subject hours; they are not duplicated.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" onClick={saveSubject}>{editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
             </div>
