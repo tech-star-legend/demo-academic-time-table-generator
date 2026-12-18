@@ -231,3 +231,11 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .faculty-modal-actions button{min-height:39px}
 .faculty-modal-actions .btn-primary:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:520px){.faculty-modal{padding:20px}.faculty-modal-actions{flex-direction:column-reverse}.faculty-modal-actions button{width:100%}}
+
+
+/* Destructive bulk-management actions */
+.btn-danger-soft{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:8px 12px;border:1px solid #f1d8d8;border-radius:8px;background:#fff8f8;color:#b94b55;font:700 10px Manrope,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.btn-danger-soft:hover:not(:disabled){background:#fff0f0;border-color:#e8bfc2}
+.btn-danger-soft:disabled{opacity:.4;cursor:not-allowed}
+.management-actions .btn-danger-soft{white-space:nowrap}
+@media(max-width:760px){.management-actions .btn-danger-soft{flex:1}}
