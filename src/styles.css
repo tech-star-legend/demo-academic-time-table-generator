@@ -192,3 +192,23 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .subject-staff-row select{flex:1;min-width:0}
 .add-staff-button{margin-top:9px;align-self:flex-start}
 .subject-staff-row .text-action{white-space:nowrap}
+
+
+/* Admin, faculty hierarchy and functional configuration screens */
+.admin-designation-editor{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(200px,1fr) auto;align-items:end;gap:14px;padding:18px;background:#fafaff;border:1px solid #ecebfa;border-radius:12px;margin:18px 0}
+.admin-designation-editor .field-label,.availability-person{margin:0}
+.admin-designation-editor .btn-primary{height:42px;white-space:nowrap}
+.hierarchy-note{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;margin:14px 0;background:#f7f8fc;border:1px solid #eceef5;border-radius:9px;color:#70748a;font-size:11px;line-height:1.6}
+.hierarchy-note svg{flex:none;color:#7668d8;margin-top:1px}
+.rank-tag{font-size:10px;font-weight:700;color:#6659c8;background:#f0eeff;border-radius:20px;padding:6px 10px;white-space:nowrap}
+.availability-person{max-width:420px;margin:18px 0}
+.availability-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+.availability-day{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:13px;border:1px solid #eceef5;border-radius:10px;background:#fff;font-size:12px;font-weight:650;color:#555a70;cursor:pointer}
+.availability-day input,.settings-days input{accent-color:#6c5ce7}
+.availability-day small{width:100%;padding-left:24px;color:#9296a8;font-size:10px;font-weight:450}
+.settings-form-grid{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:16px;max-width:680px;margin:20px 0}
+.settings-days{margin:20px 0;padding:16px;border:1px solid #eceef5;border-radius:10px}
+.settings-days>strong{display:block;margin-bottom:13px;font-size:12px;color:#4d5268}
+.settings-days>div{display:flex;flex-wrap:wrap;gap:15px}
+.settings-days label{display:flex;align-items:center;gap:7px;font-size:11px;color:#686d80}
+@media(max-width:720px){.admin-designation-editor{grid-template-columns:1fr}.admin-designation-editor .btn-primary{width:100%}.settings-form-grid{grid-template-columns:1fr}}
