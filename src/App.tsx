@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Bell, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Clock3, DoorOpen, Download, GraduationCap, LayoutDashboard,
-  Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users,
+  Search, Settings2, ShieldCheck, Sparkles, Users,
   WandSparkles, LockKeyhole, MoreHorizontal, Pencil, RotateCcw, X,
   Check, AlertCircle
 } from "lucide-react";
@@ -208,9 +208,9 @@ function App() {
         <section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
           <div className="modal-heading"><div><div className="section-kicker">EDIT ASSIGNMENT</div><h2 id="editor-title">{editing.day} · {periods[editing.index].label}</h2><p>{periods[editing.index].time}</p></div><button className="modal-close" onClick={() => setEditing(null)} aria-label="Close"><X size={18} /></button></div>
           {editing.item.locked && <div className="locked-message"><LockKeyhole size={15} /> This assignment is locked. Unlock it before editing.</div>}
-          <label className="field-label">Subject<select disabled={!!editing.item.locked} value={draft.subject} onChange={event => setDraft({ ...draft, subject: event.target.value, tone: toneFor(event.target.value) })}>{subjects.map(subject => <option key={subject}>{subject}</option>)}</select></label>
-          <label className="field-label">Faculty<select disabled={!!editing.item.locked} value={draft.faculty} onChange={event => setDraft({ ...draft, faculty: event.target.value })}>{facultyMembers.map(person => <option key={person}>{person}</option>)}</select></label>
-          <label className="field-label">Classroom<select disabled={!!editing.item.locked} value={draft.room} onChange={event => setDraft({ ...draft, room: event.target.value })}>{rooms.map(room => <option key={room}>{room}</option>)}</select></label>
+          <label className="field-label">Subject<select disabled={!!editing.item.locked} value={draft.subject} onChange={event => setDraft(current => current ? { ...current, subject: event.target.value, tone: toneFor(event.target.value) } : current)}>{subjects.map(subject => <option key={subject}>{subject}</option>)}</select></label>
+          <label className="field-label">Faculty<select disabled={!!editing.item.locked} value={draft.faculty} onChange={event => setDraft(current => current ? { ...current, faculty: event.target.value } : current)}>{facultyMembers.map(person => <option key={person}>{person}</option>)}</select></label>
+          <label className="field-label">Classroom<select disabled={!!editing.item.locked} value={draft.room} onChange={event => setDraft(current => current ? { ...current, room: event.target.value } : current)}>{rooms.map(room => <option key={room}>{room}</option>)}</select></label>
           <div className="modal-actions"><button className="btn-soft" onClick={() => { toggleLock(editing.day, editing.index); setEditing(null); }}>{editing.item.locked ? <><LockKeyhole size={15} /> Unlock slot</> : <><LockKeyhole size={15} /> Lock slot</>}</button><button className="btn-primary" disabled={!!editing.item.locked || (draft.subject === editing.item.subject && draft.faculty === editing.item.faculty && draft.room === editing.item.room)} onClick={saveDraft}><Check size={15} /> Review change</button></div>
           <button className="revert-action" onClick={() => { revertSlot(editing.day, editing.index); setEditing(null); }}><RotateCcw size={14} /> Revert to original assignment</button>
         </section>
