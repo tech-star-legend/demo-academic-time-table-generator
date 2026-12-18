@@ -127,6 +127,7 @@ function App() {
       let destination: { day: string; index: number } | null = null;
       for (const day of days) {
         for (let index = 0; index < periods.length; index++) {
+          if (day === editing.day && index === editing.index) continue;
           const occupiedByOther = otherClassSlots.some(slot =>
             !(slot.className === conflict.className && slot.day === conflict.day && slot.index === conflict.index) &&
             slot.day === day && slot.index === index
