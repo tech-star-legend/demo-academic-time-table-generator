@@ -89,7 +89,9 @@ function App() {
   const [classes, setClasses] = useState(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
   const [facultyMembers, setFacultyMembers] = useState<string[]>(initialFacultyMembers);
   const [selectedClass, setSelectedClass] = useState("Computer Science · Semester V · Section A");
-  const [schedule, setSchedule] = useState<Record<string, Assignment[]>>(initialSchedule);
+  const [classSchedules, setClassSchedules] = useState<Record<string, Record<string, Assignment[]>>>(() => Object.fromEntries(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"].map((name, classIndex) => [name, Object.fromEntries(Object.entries(initialSchedule).map(([day, slots]) => [day, slots.map((slot, index) => classIndex === 0 ? { ...slot } : { ...slot, subject: subjects[(subjects.indexOf(slot.subject) + classIndex) % subjects.length], tone: toneFor(subjects[(subjects.indexOf(slot.subject) + classIndex) % subjects.length]) })]))])));
+  const schedule = classSchedules[selectedClass] ?? initialSchedule;
+  const setSchedule = (updater: (current: Record<string, Assignment[]>) => Record<string, Assignment[]>) => setClassSchedules(current => ({ ...current, [selectedClass]: updater(current[selectedClass] ?? initialSchedule) }));
   const [originalSchedule] = useState<Record<string, Assignment[]>>(() => JSON.parse(JSON.stringify(initialSchedule)));
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [showAllDays, setShowAllDays] = useState(true);
