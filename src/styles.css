@@ -91,3 +91,18 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .repair-row strong{font-size:10px;color:#44485e}
 .repair-row span{font-size:9px;color:#666b7e}
 .repair-row small{font-size:8px;color:#39815f}
+
+
+/* Multi-class and editable staff directory - milestone 0.4.0 */
+.class-picker{display:grid;gap:5px;margin-top:9px;max-width:360px;color:#85889b;font-size:9px;font-weight:600}
+.class-picker select{height:34px;border:1px solid #e7e8ef;border-radius:7px;background:#fff;padding:0 10px;color:#45495f;font:inherit;font-size:10px;min-width:260px}
+.management-panel{min-height:420px}
+.management-list{display:grid;margin-top:18px}
+.management-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid #f0f1f5}
+.management-avatar{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#f0efff;color:#6c60dc;flex:none}
+.management-avatar.staff{background:#eaf3ff;color:#5591d7}
+.management-copy{display:grid;gap:4px;flex:1;min-width:0}
+.management-copy strong{font-size:11px;color:#45485e}
+.management-copy span{font-size:9px;color:#9a9cad}
+.management-row .btn-soft{padding:7px 11px}
+@media(max-width:520px){.class-picker select{min-width:0;width:100%}.management-row{gap:7px}.management-copy strong{font-size:10px}.management-row .btn-soft{padding:6px 8px}}
