@@ -11,7 +11,8 @@ type NavItem = { label: string; icon: typeof LayoutDashboard };
 type Assignment = { subject: string; faculty: string; room: string; tone: string; locked?: boolean };
 type Slot = { day: string; index: number; item: Assignment };
 type OtherClassSlot = { className: string; day: string; index: number; item: Assignment };
-type ChangePreview = Slot & { repairs: OtherClassSlot[] };
+type RepairPreview = OtherClassSlot & { fromDay: string; fromIndex: number };
+type ChangePreview = Slot & { repairs: RepairPreview[] };
 
 const primaryNav: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -113,7 +114,7 @@ function App() {
   const handleGenerate = () => setNotice("Demo mode: timetable generation will be connected to the Java scheduling engine in a later phase.");
   const saveDraft = () => {
     if (!editing || !draft) return;
-    const repairs: OtherClassSlot[] = [];
+    const repairs: RepairPreview[] = [];
     const colliding = otherClassSlots.filter(slot =>
       slot.day === editing.day && slot.index === editing.index &&
       (slot.item.faculty === draft.faculty || slot.item.room === draft.room)
@@ -143,7 +144,7 @@ function App() {
         setNotice("No valid repair found. The proposed change would create a hard-constraint conflict. The timetable was not changed.");
         return;
       }
-      repairs.push({ ...conflict, day: destination.day, index: destination.index });
+      repairs.push({ ...conflict, fromDay: conflict.day, fromIndex: conflict.index, day: destination.day, index: destination.index });
     }
     setPreview({ day: editing.day, index: editing.index, item: draft, repairs });
     setEditing(null);
@@ -156,7 +157,7 @@ function App() {
     }));
     if (preview.repairs.length) {
       setOtherClassSlots(current => current.map(slot => {
-        const repair = preview.repairs.find(item => item.className === slot.className && item.day === slot.day && item.index === slot.index);
+        const repair = preview.repairs.find(item => item.className === slot.className && item.fromDay === slot.day && item.fromIndex === slot.index);
         return repair ? { ...slot, day: repair.day, index: repair.index } : slot;
       }));
       setNotice("Change applied with " + preview.repairs.length + " automatic rescheduling repair(s). Review the affected class activity.");
@@ -267,7 +268,7 @@ function App() {
       {preview && <div className="modal-backdrop"><section className="editor-modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
         <div className="modal-heading"><div><div className="section-kicker">CHANGE REVIEW</div><h2 id="preview-title">Review assignment update</h2><p>{preview.day} · {periods[preview.index].label}</p></div><button className="modal-close" onClick={() => setPreview(null)} aria-label="Close"><X size={18} /></button></div>
         <div className="comparison-grid"><div><span className="comparison-label">CURRENT ASSIGNMENT</span><strong>{schedule[preview.day][preview.index].subject}</strong><span>{schedule[preview.day][preview.index].faculty}</span><small>{schedule[preview.day][preview.index].room}</small></div><div className="comparison-arrow"><ChevronRight size={18} /></div><div className="proposed-assignment"><span className="comparison-label">PROPOSED ASSIGNMENT</span><strong>{preview.item.subject}</strong><span>{preview.item.faculty}</span><small>{preview.item.room}</small></div></div>
-        {preview.repairs.length > 0 ? <div className="repair-list"><div className="repair-list-title"><Check size={15} /> Automatic repair proposed ({preview.repairs.length})</div>{preview.repairs.map((repair, index) => <div className="repair-row" key={repair.className + repair.day + repair.index}><strong>{repair.className}</strong><span>{repair.item.subject} · {repair.item.faculty} · {repair.item.room}</span><small>Moved from {editing ? editing.day : "Monday"} / Period 01 to {repair.day} / {periods[repair.index].label}</small></div>)}</div> : <div className="preview-note"><ShieldCheck size={16} /> No cross-class faculty or classroom conflict was found. Hard-constraint checks passed for this sample change.</div>}
+        {preview.repairs.length > 0 ? <div className="repair-list"><div className="repair-list-title"><Check size={15} /> Automatic repair proposed ({preview.repairs.length})</div>{preview.repairs.map((repair, index) => <div className="repair-row" key={repair.className + repair.day + repair.index}><strong>{repair.className}</strong><span>{repair.item.subject} · {repair.item.faculty} · {repair.item.room}</span><small>Moved from {repair.fromDay} / {periods[repair.fromIndex].label} to {repair.day} / {periods[repair.index].label}</small></div>)}</div> : <div className="preview-note"><ShieldCheck size={16} /> No cross-class faculty or classroom conflict was found. Hard-constraint checks passed for this sample change.</div>}
         <div className="modal-actions"><button className="btn-soft" onClick={() => setPreview(null)}>Cancel</button><button className="btn-primary" onClick={confirmChange}><Check size={15} /> Confirm change</button></div>
       </section></div>}
     </div>
