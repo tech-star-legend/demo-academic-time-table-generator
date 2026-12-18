@@ -82,3 +82,12 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .demo-disclaimer{display:flex;align-items:flex-start;gap:7px;margin-top:13px;color:#b1844d;font-size:8px;line-height:1.5}
 @media(max-width:760px){.filter-toolbar{align-items:stretch}.search-field{flex-basis:100%}.filter-toolbar select{flex:1;max-width:none}.result-count{align-self:flex-start}.editing-hint{white-space:normal}}
 @media(max-width:420px){.editor-modal{padding:18px}.comparison-grid{grid-template-columns:1fr}.comparison-arrow{transform:rotate(90deg)}.modal-actions{flex-direction:column-reverse}.modal-actions button{width:100%}}
+
+
+/* Cross-class conflict and automatic repair review - milestone 0.3.0 */
+.repair-list{border:1px solid #dcefe5;background:#f5fbf7;border-radius:9px;padding:12px;margin-top:15px}
+.repair-list-title{display:flex;align-items:center;gap:7px;color:#32825f;font-size:10px;font-weight:800;margin-bottom:9px}
+.repair-row{display:grid;gap:4px;padding:9px 0;border-top:1px solid #e4f1e9}
+.repair-row strong{font-size:10px;color:#44485e}
+.repair-row span{font-size:9px;color:#666b7e}
+.repair-row small{font-size:8px;color:#39815f}
