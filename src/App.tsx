@@ -128,6 +128,7 @@ function App() {
     }
     return allocation;
   };
+  const selectedClassHours = subjectRecords.filter(item => item.className === subjectClass && item.id !== editingSubjectId).reduce((total, item) => total + item.weeklyHours, 0);
   const resetSubjectForm = () => {
     setSubjectName("");
     setSubjectFacultyOne(facultyMembers[0] ?? "");
@@ -141,6 +142,10 @@ function App() {
     const assignedFaculty = [subjectFacultyOne, subjectFacultyTwo].filter(Boolean);
     if (!subjectClass || !name || !assignedFaculty.length || !Number.isInteger(hours) || hours < 1 || hours > 30) {
       setNotice("Enter a subject name, select at least one staff member, and allot between 1 and 30 weekly hours.");
+      return;
+    }
+    if (selectedClassHours + hours > 30) {
+      setNotice("This class has only " + (30 - selectedClassHours) + " weekly period(s) remaining. A class cannot exceed 30 periods in total.");
       return;
     }
     if (new Set(assignedFaculty).size !== assignedFaculty.length) {
@@ -263,7 +268,7 @@ function App() {
         <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div><div className="top-actions"><div className="academic-pill"><span className="status-dot" /> Academic year 2026–27 <ChevronDown size={14} /></div><button className="icon-button" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-avatar">AD</div></div></header>
         <div className="page-content">
           <section className="welcome-row">
-            <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>{active === "Timetable" ? "Timetable workspace" : "Good afternoon, Admin"}<span>.</span></h1><p>{active === "Timetable" ? "Review assignments, filter the schedule and edit individual slots." : "Here’s what’s happening with your academic schedule today."}</p></div>
+            <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>{active === "Timetable" ? "Timetable workspace" : "{active === "Subjects" ? "Manage class subjects" : "Good afternoon, Admin"}"}<span>.</span></h1><p>{active === "Timetable" ? "Review assignments, filter the schedule and edit individual slots." : "{active === "Subjects" ? "Set weekly subject hours and distribute teaching periods across assigned staff." : "Here’s what’s happening with your academic schedule today."}"}</p></div>
             <div className="welcome-actions"><button className="btn-soft" onClick={() => setNotice("PDF and Excel export will be connected after backend integration.")}><Download size={16} /> Export</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
           </section>
           {notice && <div className="notice-banner" role="status">{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
@@ -285,7 +290,7 @@ function App() {
                 <label className="field-label">Staff member 1<select value={subjectFacultyOne} onChange={event => setSubjectFacultyOne(event.target.value)}><option value="">Select staff</option>{facultyMembers.map(person => <option key={person} value={person}>{person}</option>)}</select></label>
                 <label className="field-label">Staff member 2 <span className="optional-label">(optional)</span><select value={subjectFacultyTwo} onChange={event => setSubjectFacultyTwo(event.target.value)}><option value="">No second staff member</option>{facultyMembers.filter(person => person !== subjectFacultyOne).map(person => <option key={person} value={person}>{person}</option>)}</select></label>
               </div>
-              <div className="subject-form-footer"><span>Allocated hours are shared across the selected staff; total remains {subjectHours || "0"} per week.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" onClick={saveSubject}>{editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
+              <div className="subject-form-footer"><span>Class weekly load: {selectedClassHours} / 30 periods already assigned · {30 - selectedClassHours} remaining. Staff share the subject hours; they are not duplicated.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" onClick={saveSubject}>{editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
             </div>
             <div className="subject-list-heading"><div><h3>Registered subjects</h3><span>Staff allocations are calculated against their estimated workload in other classes.</span></div></div>
             {subjectRecords.length === 0 ? <div className="subject-empty"><BookOpen size={24}/><strong>No subjects added yet</strong><span>Add the first subject using the form above.</span></div> : <div className="subject-record-list">{subjectRecords.map(record => { const allocation = getStaffAllocation(record); return <article className="subject-record" key={record.id}><div className="subject-record-main"><div className="management-avatar"><BookOpen size={17}/></div><div className="management-copy"><strong>{record.name}</strong><span>{record.className}</span></div><div className="subject-hours"><strong>{record.weeklyHours}/30</strong><span>periods / week</span></div></div><div className="allocation-area"><div className="allocation-label">STAFF PERIOD DISTRIBUTION</div>{record.faculty.map(staff => <div className="allocation-row" key={staff}><span>{staff}</span><div className="allocation-track"><i style={{width: (record.weeklyHours ? allocation[staff] / record.weeklyHours * 100 : 0) + "%"}} /></div><strong>{allocation[staff]} {allocation[staff] === 1 ? "period" : "periods"}</strong></div>)}<div className="allocation-total">Total allocated: <strong>{Object.values(allocation).reduce((sum, value) => sum + value, 0)} / {record.weeklyHours} periods</strong></div></div><div className="subject-record-actions"><button className="btn-soft" onClick={() => { setEditingSubjectId(record.id); setSubjectClass(record.className); setSubjectName(record.name); setSubjectFacultyOne(record.faculty[0] ?? ""); setSubjectFacultyTwo(record.faculty[1] ?? ""); setSubjectHours(String(record.weeklyHours)); window.scrollTo({top:0,behavior:"smooth"}); }}>Edit</button><button className="text-action" onClick={() => { if (window.confirm("Delete " + record.name + " for " + record.className + "?")) setSubjectRecords(current => current.filter(item => item.id !== record.id)); }}>Delete</button></div></article>; })}</div>}
