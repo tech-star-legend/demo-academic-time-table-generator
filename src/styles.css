@@ -184,3 +184,11 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .staff-picker-option input{accent-color:#675bd9;width:14px;height:14px;flex:none}
 .staff-picker-option:has(input:checked){background:#f2f0ff;border-color:#dcd7ff;color:#5e53c8}
 .staff-picker-field>small{display:block;margin-top:7px;font-size:8px;color:#999bad;font-weight:400}
+
+
+/* Compact add-one-at-a-time staff dropdowns in Subject Management */
+.subject-staff-rows{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.subject-staff-row{display:flex;align-items:center;gap:10px}
+.subject-staff-row select{flex:1;min-width:0}
+.add-staff-button{margin-top:9px;align-self:flex-start}
+.subject-staff-row .text-action{white-space:nowrap}
