@@ -12,6 +12,7 @@ type NavItem = { label: string; icon: typeof LayoutDashboard };
 type Assignment = { subject: string; faculty: string; room: string; tone: string; locked?: boolean };
 type Slot = { day: string; index: number; item: Assignment };
 type OtherClassSlot = { className: string; day: string; index: number; item: Assignment };
+type SubjectRecord = { id: number; className: string; name: string; faculty: string[]; weeklyHours: number };
 type RepairPreview = OtherClassSlot & { fromDay: string; fromIndex: number };
 type ChangePreview = Slot & { repairs: RepairPreview[] };
 
@@ -89,6 +90,13 @@ function App() {
   const [active, setActive] = useState("Overview");
   const [classes, setClasses] = useState(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
   const [facultyMembers, setFacultyMembers] = useState<string[]>(initialFacultyMembers);
+  const [subjectRecords, setSubjectRecords] = useState<SubjectRecord[]>([]);
+  const [subjectClass, setSubjectClass] = useState("Computer Science · Semester V · Section A");
+  const [subjectName, setSubjectName] = useState("");
+  const [subjectFacultyOne, setSubjectFacultyOne] = useState(initialFacultyMembers[0]);
+  const [subjectFacultyTwo, setSubjectFacultyTwo] = useState("");
+  const [subjectHours, setSubjectHours] = useState("5");
+  const [editingSubjectId, setEditingSubjectId] = useState<number | null>(null);
   const [selectedClass, setSelectedClass] = useState("Computer Science · Semester V · Section A");
   const [classSchedules, setClassSchedules] = useState<Record<string, Record<string, Assignment[]>>>(() => Object.fromEntries(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"].map((name, classIndex) => [name, Object.fromEntries(Object.entries(initialSchedule).map(([day, slots]) => [day, slots.map((slot, index) => classIndex === 0 ? { ...slot } : { ...slot, subject: subjects[(subjects.indexOf(slot.subject) + classIndex) % subjects.length], tone: toneFor(subjects[(subjects.indexOf(slot.subject) + classIndex) % subjects.length]) })]))])));
   const schedule = classSchedules[selectedClass] ?? initialSchedule;
@@ -107,6 +115,48 @@ function App() {
   const [otherClassSlots, setOtherClassSlots] = useState<OtherClassSlot[]>(initialOtherClassSlots);
 
   const visibleDays = showAllDays ? days : [selectedDay];
+  const getStaffAllocation = (record: SubjectRecord) => {
+    const otherRecords = subjectRecords.filter(item => item.id !== record.id);
+    const estimatedLoad = (staff: string) => otherRecords.reduce((total, item) =>
+      item.faculty.includes(staff) ? total + item.weeklyHours / item.faculty.length : total, 0);
+    const allocation = Object.fromEntries(record.faculty.map(staff => [staff, 0])) as Record<string, number>;
+    for (let period = 0; period < record.weeklyHours; period++) {
+      const nextStaff = [...record.faculty].sort((a, b) =>
+        (estimatedLoad(a) + allocation[a]) - (estimatedLoad(b) + allocation[b])
+      )[0];
+      allocation[nextStaff] += 1;
+    }
+    return allocation;
+  };
+  const resetSubjectForm = () => {
+    setSubjectName("");
+    setSubjectFacultyOne(facultyMembers[0] ?? "");
+    setSubjectFacultyTwo("");
+    setSubjectHours("5");
+    setEditingSubjectId(null);
+  };
+  const saveSubject = () => {
+    const name = subjectName.trim();
+    const hours = Number(subjectHours);
+    const assignedFaculty = [subjectFacultyOne, subjectFacultyTwo].filter(Boolean);
+    if (!subjectClass || !name || !assignedFaculty.length || !Number.isInteger(hours) || hours < 1 || hours > 30) {
+      setNotice("Enter a subject name, select at least one staff member, and allot between 1 and 30 weekly hours.");
+      return;
+    }
+    if (new Set(assignedFaculty).size !== assignedFaculty.length) {
+      setNotice("Choose two different staff members for a subject.");
+      return;
+    }
+    const duplicate = subjectRecords.some(item => item.id !== editingSubjectId && item.className === subjectClass && item.name.toLowerCase() === name.toLowerCase());
+    if (duplicate) {
+      setNotice("This subject is already registered for the selected class.");
+      return;
+    }
+    const record: SubjectRecord = { id: editingSubjectId ?? Date.now(), className: subjectClass, name, faculty: assignedFaculty, weeklyHours: hours };
+    setSubjectRecords(current => editingSubjectId === null ? [...current, record] : current.map(item => item.id === editingSubjectId ? record : item));
+    setNotice("Subject details saved. Staff periods have been distributed using their estimated workload across the other registered classes.");
+    resetSubjectForm();
+  };
   const filteredCount = useMemo(() => days.reduce((total, day) => total + schedule[day].filter(item =>
     (facultyFilter === "All faculty" || item.faculty === facultyFilter) &&
     (roomFilter === "All rooms" || item.room === roomFilter) &&
@@ -217,15 +267,32 @@ function App() {
             <div className="welcome-actions"><button className="btn-soft" onClick={() => setNotice("PDF and Excel export will be connected after backend integration.")}><Download size={16} /> Export</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
           </section>
           {notice && <div className="notice-banner" role="status">{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active !== "Classes" && active !== "Faculty" && <section className="stats-grid">
+          {active !== "Classes" && active !== "Faculty" && active !== "Subjects" && <section className="stats-grid">
             <article className="stat-card"><div className="stat-top"><span>Total classes</span><div className="stat-icon purple"><GraduationCap size={18} /></div></div><div className="stat-value">08</div><div className="stat-foot"><span className="trend-up">+2</span> from previous semester</div></article>
             <article className="stat-card"><div className="stat-top"><span>Faculty members</span><div className="stat-icon blue"><Users size={18} /></div></div><div className="stat-value">16</div><div className="stat-foot">Across <strong>08</strong> subject areas</div></article>
             <article className="stat-card"><div className="stat-top"><span>Weekly periods</span><div className="stat-icon amber"><Clock3 size={18} /></div></div><div className="stat-value">150</div><div className="stat-foot">Across <strong>5</strong> working days</div></article>
             <article className="stat-card"><div className="stat-top"><span>Schedule health</span><div className="stat-icon green"><ShieldCheck size={18} /></div></div><div className="stat-value">98<span className="value-suffix">%</span></div><div className="stat-foot"><span className="health-dot" /> Demo data · Sample schedule</div></article>
           </section>}
           {active === "Classes" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">ACADEMIC STRUCTURE</div><h2>Class management</h2><p>Create classes or import a class list from Excel.</p></div><div className="management-actions"><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(book.Sheets[book.SheetNames[0]],{defval:""});const added=rows.map(row=>String(row["Class Name"]||row["Class"]||[row["Department"],row["Semester"],row["Section"]].filter(Boolean).join(" · ")).trim()).filter(Boolean);setClasses(current=>Array.from(new Set([...current,...added])));setImportSummary("Imported "+added.length+" class row(s) from "+file.name+".");}catch{setImportSummary("Could not read workbook. Check the template columns.");}event.target.value="";}}/></label><button className="btn-primary" onClick={() => { const value = window.prompt("Enter class, semester and section"); if (value?.trim() && !classes.includes(value.trim())) setClasses(current => [...current, value.trim()]); }}>+ Add class</button></div></div>{importSummary && <div className="import-summary">{importSummary}</div>}<div className="management-list">{classes.map((item, index) => <div className="management-row" key={item}><div className="management-avatar"><GraduationCap size={17}/></div><div className="management-copy"><strong>{item}</strong><span>Department class record · {index + 1}</span></div><button className="btn-soft" onClick={() => { const value = window.prompt("Edit class name", item); if (value?.trim()) { setClasses(current => current.map(name => name === item ? value.trim() : name)); if (selectedClass === item) setSelectedClass(value.trim()); } }}>Edit</button><button className="text-action" onClick={() => { if (classes.length > 1 && window.confirm("Delete this class record?")) setClasses(current => current.filter(name => name !== item)); }}>Delete</button></div>)}</div></section>}
+          {active === "Subjects" && <section className="panel management-panel subject-management">
+            <div className="panel-heading"><div><div className="section-kicker">SUBJECT & TEACHING LOAD</div><h2>Subject management</h2><p>Register weekly subject requirements for each class and distribute them between one or two staff members.</p></div><span className="result-count">{subjectRecords.length} subjects</span></div>
+            <div className="subject-form">
+              <div className="subject-form-title">{editingSubjectId === null ? "Add a subject" : "Edit subject details"}</div>
+              <div className="subject-form-grid">
+                <label className="field-label">Class<select value={subjectClass} onChange={event => setSubjectClass(event.target.value)}>{classes.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+                <label className="field-label">Subject name<input value={subjectName} onChange={event => setSubjectName(event.target.value)} placeholder="e.g. Mathematics" /></label>
+                <label className="field-label">Weekly hours<input type="number" min="1" max="30" value={subjectHours} onChange={event => setSubjectHours(event.target.value)} /><small>Out of 30 periods per class per week</small></label>
+                <label className="field-label">Staff member 1<select value={subjectFacultyOne} onChange={event => setSubjectFacultyOne(event.target.value)}><option value="">Select staff</option>{facultyMembers.map(person => <option key={person} value={person}>{person}</option>)}</select></label>
+                <label className="field-label">Staff member 2 <span className="optional-label">(optional)</span><select value={subjectFacultyTwo} onChange={event => setSubjectFacultyTwo(event.target.value)}><option value="">No second staff member</option>{facultyMembers.filter(person => person !== subjectFacultyOne).map(person => <option key={person} value={person}>{person}</option>)}</select></label>
+              </div>
+              <div className="subject-form-footer"><span>Allocated hours are shared across the selected staff; total remains {subjectHours || "0"} per week.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" onClick={saveSubject}>{editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
+            </div>
+            <div className="subject-list-heading"><div><h3>Registered subjects</h3><span>Staff allocations are calculated against their estimated workload in other classes.</span></div></div>
+            {subjectRecords.length === 0 ? <div className="subject-empty"><BookOpen size={24}/><strong>No subjects added yet</strong><span>Add the first subject using the form above.</span></div> : <div className="subject-record-list">{subjectRecords.map(record => { const allocation = getStaffAllocation(record); return <article className="subject-record" key={record.id}><div className="subject-record-main"><div className="management-avatar"><BookOpen size={17}/></div><div className="management-copy"><strong>{record.name}</strong><span>{record.className}</span></div><div className="subject-hours"><strong>{record.weeklyHours}/30</strong><span>periods / week</span></div></div><div className="allocation-area"><div className="allocation-label">STAFF PERIOD DISTRIBUTION</div>{record.faculty.map(staff => <div className="allocation-row" key={staff}><span>{staff}</span><div className="allocation-track"><i style={{width: (record.weeklyHours ? allocation[staff] / record.weeklyHours * 100 : 0) + "%"}} /></div><strong>{allocation[staff]} {allocation[staff] === 1 ? "period" : "periods"}</strong></div>)}<div className="allocation-total">Total allocated: <strong>{Object.values(allocation).reduce((sum, value) => sum + value, 0)} / {record.weeklyHours} periods</strong></div></div><div className="subject-record-actions"><button className="btn-soft" onClick={() => { setEditingSubjectId(record.id); setSubjectClass(record.className); setSubjectName(record.name); setSubjectFacultyOne(record.faculty[0] ?? ""); setSubjectFacultyTwo(record.faculty[1] ?? ""); setSubjectHours(String(record.weeklyHours)); window.scrollTo({top:0,behavior:"smooth"}); }}>Edit</button><button className="text-action" onClick={() => { if (window.confirm("Delete " + record.name + " for " + record.className + "?")) setSubjectRecords(current => current.filter(item => item.id !== record.id)); }}>Delete</button></div></article>; })}</div>}
+            <div className="subject-rule-note"><AlertCircle size={15}/><span>Workload-aware distribution is an estimate based on other registered subject hours. The final timetable engine will validate actual period availability, prevent staff clashes across classes, and place each required period.</span></div>
+          </section>}
           {active === "Faculty" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">STAFF DIRECTORY</div><h2>Faculty management</h2><p>Add staff individually or import a staff list from Excel.</p></div><div className="management-actions"><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(book.Sheets[book.SheetNames[0]],{defval:""});const added=rows.map(row=>String(row["Faculty Name"]||row["Staff Name"]||row["Name"]||"").trim()).filter(Boolean);setFacultyMembers(current=>Array.from(new Set([...current,...added])));setImportSummary("Imported "+added.length+" staff row(s) from "+file.name+".");}catch{setImportSummary("Could not read workbook. Check the template columns.");}event.target.value="";}}/></label><button className="btn-primary" onClick={() => { const value = window.prompt("Enter faculty name"); if (value?.trim() && !facultyMembers.includes(value.trim())) setFacultyMembers(current => [...current, value.trim()]); }}>+ Add faculty</button></div></div>{importSummary && <div className="import-summary">{importSummary}</div>}<div className="management-list">{facultyMembers.map((item, index) => <div className="management-row" key={item}><div className="management-avatar staff"><Users size={17}/></div><div className="management-copy"><strong>{item}</strong><span>Faculty member · {index + 1}</span></div><button className="btn-soft" onClick={() => { const value = window.prompt("Edit faculty name", item); if (value?.trim()) { setFacultyMembers(current => current.map(name => name === item ? value.trim() : name)); setClassSchedules(current => Object.fromEntries(Object.entries(current).map(([className, classSchedule]) => [className, Object.fromEntries(Object.entries(classSchedule).map(([day, slots]) => [day, slots.map(slot => slot.faculty === item ? { ...slot, faculty: value.trim() } : slot)]))]))); setOtherClassSlots(current => current.map(slot => slot.item.faculty === item ? { ...slot, item: { ...slot.item, faculty: value.trim() } } : slot)); if (facultyFilter === item) setFacultyFilter(value.trim()); } }}>Edit</button><button className="text-action" onClick={() => { if (facultyMembers.length > 1 && window.confirm("Remove this faculty member? Existing assignments will remain unchanged.")) setFacultyMembers(current => current.filter(name => name !== item)); }}>Delete</button></div>)}</div></section>}
-          {active !== "Classes" && active !== "Faculty" && <section className="content-grid">
+          {active !== "Classes" && active !== "Faculty" && active !== "Subjects" && <section className="content-grid">
             <article className="panel timetable-panel">
               <div className="panel-heading"><div><div className="section-kicker">SCHEDULE WORKSPACE</div><h2>Class timetable</h2><label className="class-picker"><span>Selected class</span><select value={selectedClass} onChange={event => setSelectedClass(event.target.value)}>{classes.map(item => <option key={item}>{item}</option>)}</select></label></div><span className="result-count">{filteredCount} matching slots</span></div>
               <div className="filter-toolbar">
