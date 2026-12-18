@@ -175,3 +175,12 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .subject-rule-note span{color:#777b90}
 @media(max-width:850px){.subject-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.subject-form-grid{grid-template-columns:1fr}.subject-form-footer{align-items:stretch;flex-direction:column}.subject-form-footer>div{width:100%}.subject-form-footer button{flex:1}.allocation-area{margin-left:0}.allocation-row{grid-template-columns:85px minmax(45px,1fr) 68px}.subject-record-main{gap:7px}}
+
+
+/* Flexible multi-staff subject selector */
+.staff-picker-field{grid-column:1 / -1;min-width:0}
+.staff-picker-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;padding:11px;background:#fff;border:1px solid #e6e7ef;border-radius:8px}
+.staff-picker-option{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;margin:0;border:1px solid #eff0f5;border-radius:7px;background:#fcfcfe;font-size:9px;font-weight:600;color:#62667b;cursor:pointer}
+.staff-picker-option input{accent-color:#675bd9;width:14px;height:14px;flex:none}
+.staff-picker-option:has(input:checked){background:#f2f0ff;border-color:#dcd7ff;color:#5e53c8}
+.staff-picker-field>small{display:block;margin-top:7px;font-size:8px;color:#999bad;font-weight:400}
