@@ -115,9 +115,10 @@ function App() {
   const saveDraft = () => {
     if (!editing || !draft) return;
     const repairs: RepairPreview[] = [];
+    const norm = (value: string) => value.trim().toLocaleLowerCase();
     const colliding = otherClassSlots.filter(slot =>
-      slot.day === editing.day && slot.index === editing.index &&
-      (slot.item.faculty === draft.faculty || slot.item.room === draft.room)
+      norm(slot.day) === norm(editing.day) && Number(slot.index) === Number(editing.index) &&
+      (norm(slot.item.faculty) === norm(draft.faculty) || norm(slot.item.room) === norm(draft.room))
     );
     for (const conflict of colliding) {
       if (conflict.item.locked) {
