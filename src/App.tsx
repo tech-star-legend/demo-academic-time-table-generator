@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Bell, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Clock3, DoorOpen, Download, GraduationCap, LayoutDashboard,
-  Plus, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles,
-  Users, WandSparkles, LockKeyhole, MoreHorizontal
+  Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users,
+  WandSparkles, LockKeyhole, MoreHorizontal, Pencil, RotateCcw, X,
+  Check, AlertCircle
 } from "lucide-react";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
+type Assignment = { subject: string; faculty: string; room: string; tone: string; locked?: boolean };
+type Slot = { day: string; index: number; item: Assignment };
 
 const primaryNav: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard },
@@ -24,10 +27,12 @@ const periods = [
   { time: "11:50 – 12:40", label: "Period 04" },
   { time: "01:30 – 02:20", label: "Period 05" },
 ];
-
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const subjects = ["Java Programming", "Database Systems", "Computer Networks", "Mathematics", "Operating Systems"];
+const facultyMembers = ["S. Karthik", "R. Priya", "M. Arun", "P. Meena", "K. Divya"];
+const rooms = ["Lab 02", "Room 204", "Room 205", "Lab 01"];
 
-const schedule: Record<string, { subject: string; faculty: string; room: string; tone: string }[]> = {
+const initialSchedule: Record<string, Assignment[]> = {
   Monday: [
     { subject: "Java Programming", faculty: "S. Karthik", room: "Lab 02", tone: "violet" },
     { subject: "Database Systems", faculty: "R. Priya", room: "Room 204", tone: "blue" },
@@ -64,97 +69,160 @@ const schedule: Record<string, { subject: string; faculty: string; room: string;
     { subject: "Java Programming", faculty: "S. Karthik", room: "Lab 02", tone: "violet" },
   ],
 };
+const toneFor = (subject: string) => {
+  if (subject === "Java Programming") return "violet";
+  if (subject === "Database Systems") return "blue";
+  if (subject === "Computer Networks") return "amber";
+  return "green";
+};
 
 function App() {
   const [active, setActive] = useState("Overview");
+  const [schedule, setSchedule] = useState<Record<string, Assignment[]>>(initialSchedule);
+  const [originalSchedule] = useState<Record<string, Assignment[]>>(() => JSON.parse(JSON.stringify(initialSchedule)));
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [showAllDays, setShowAllDays] = useState(true);
   const [notice, setNotice] = useState("");
+  const [facultyFilter, setFacultyFilter] = useState("All faculty");
+  const [roomFilter, setRoomFilter] = useState("All rooms");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<Slot | null>(null);
+  const [draft, setDraft] = useState<Assignment | null>(null);
+  const [preview, setPreview] = useState<Slot | null>(null);
 
-  const handleGenerate = () => {
-    setNotice("Demo mode: timetable generation will be connected to the scheduling engine in a later phase.");
+  const visibleDays = showAllDays ? days : [selectedDay];
+  const filteredCount = useMemo(() => days.reduce((total, day) => total + schedule[day].filter(item =>
+    (facultyFilter === "All faculty" || item.faculty === facultyFilter) &&
+    (roomFilter === "All rooms" || item.room === roomFilter) &&
+    (!search || (item.subject + " " + item.faculty + " " + item.room).toLowerCase().includes(search.toLowerCase()))
+  ).length, 0), [schedule, facultyFilter, roomFilter, search]);
+
+  const openEditor = (day: string, index: number) => {
+    const item = schedule[day][index];
+    setEditing({ day, index, item });
+    setDraft({ ...item });
   };
+  const handleGenerate = () => setNotice("Demo mode: timetable generation will be connected to the Java scheduling engine in a later phase.");
+  const saveDraft = () => {
+    if (!editing || !draft) return;
+    setPreview({ day: editing.day, index: editing.index, item: draft });
+    setEditing(null);
+  };
+  const confirmChange = () => {
+    if (!preview) return;
+    setSchedule(current => ({
+      ...current,
+      [preview.day]: current[preview.day].map((item, index) => index === preview.index ? { ...preview.item, tone: toneFor(preview.item.subject) } : item)
+    }));
+    setNotice("Assignment updated in this browser session. This demo has not yet run the constraint-repair engine.");
+    setPreview(null);
+  };
+  const toggleLock = (day: string, index: number) => {
+    setSchedule(current => ({
+      ...current,
+      [day]: current[day].map((item, i) => i === index ? { ...item, locked: !item.locked } : item)
+    }));
+  };
+  const revertSlot = (day: string, index: number) => {
+    setSchedule(current => ({
+      ...current,
+      [day]: current[day].map((item, i) => i === index ? { ...originalSchedule[day][index] } : item)
+    }));
+    setNotice("This slot was restored to its original sample assignment.");
+  };
+  const matches = (item: Assignment) =>
+    (facultyFilter === "All faculty" || item.faculty === facultyFilter) &&
+    (roomFilter === "All rooms" || item.room === roomFilter) &&
+    (!search || (item.subject + " " + item.faculty + " " + item.room).toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark"><CalendarDays size={20} /></div>
-          <div><div className="brand-name">schedulr<span>.</span></div><div className="brand-caption">ACADEMIC PLANNER</div></div>
-        </div>
+        <div className="brand"><div className="brand-mark"><CalendarDays size={20} /></div><div><div className="brand-name">schedulr<span>.</span></div><div className="brand-caption">ACADEMIC PLANNER</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="nav-stack" aria-label="Main navigation">
-          {primaryNav.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-link ${active === label ? "active" : ""}`} onClick={() => setActive(label)}>
-              <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
-              {label === "Timetable" && <span className="nav-count">01</span>}
-            </button>
-          ))}
+          {primaryNav.map(({ label, icon: Icon }) => <button key={label} className={"nav-link " + (active === label ? "active" : "")} onClick={() => setActive(label)}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{label === "Timetable" && <span className="nav-count">01</span>}</button>)}
         </nav>
         <div className="workspace-label manage-label">CONFIGURATION</div>
         <nav className="nav-stack">
-          <button className={`nav-link ${active === "Availability" ? "active" : ""}`} onClick={() => setActive("Availability")}><Clock3 size={18} /><span>Availability</span></button>
-          <button className={`nav-link ${active === "Settings" ? "active" : ""}`} onClick={() => setActive("Settings")}><Settings2 size={18} /><span>Academic settings</span></button>
+          <button className={"nav-link " + (active === "Availability" ? "active" : "")} onClick={() => setActive("Availability")}><Clock3 size={18} /><span>Availability</span></button>
+          <button className={"nav-link " + (active === "Settings" ? "active" : "")} onClick={() => setActive("Settings")}><Settings2 size={18} /><span>Academic settings</span></button>
         </nav>
-        <div className="sidebar-bottom">
-          <div className="help-card"><div className="help-icon"><CircleHelp size={17} /></div><div><strong>Need a hand?</strong><span>View planner guide</span></div><ChevronRight size={15} /></div>
-          <div className="profile-row"><div className="avatar">AD</div><div className="profile-copy"><strong>Administrator</strong><span>Department workspace</span></div><MoreHorizontal size={18} className="muted-icon" /></div>
-        </div>
+        <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={17} /></div><div><strong>Need a hand?</strong><span>View planner guide</span></div><ChevronRight size={15} /></div><div className="profile-row"><div className="avatar">AD</div><div className="profile-copy"><strong>Administrator</strong><span>Department workspace</span></div><MoreHorizontal size={18} className="muted-icon" /></div></div>
       </aside>
 
       <main className="main-area">
-        <header className="topbar">
-          <div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div>
-          <div className="top-actions"><div className="academic-pill"><span className="status-dot" /> Academic year 2026–27 <ChevronDown size={14} /></div><button className="icon-button" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-avatar">AD</div></div>
-        </header>
-
+        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div><div className="top-actions"><div className="academic-pill"><span className="status-dot" /> Academic year 2026–27 <ChevronDown size={14} /></div><button className="icon-button" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-avatar">AD</div></div></header>
         <div className="page-content">
           <section className="welcome-row">
-            <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>Good afternoon, Admin<span>.</span></h1><p>Here’s what’s happening with your academic schedule today.</p></div>
-            <div className="welcome-actions"><button className="btn-soft" onClick={() => setNotice("Export options will be enabled after timetable data integration.")}><Download size={16} /> Export</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
+            <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>{active === "Timetable" ? "Timetable workspace" : "Good afternoon, Admin"}<span>.</span></h1><p>{active === "Timetable" ? "Review assignments, filter the schedule and edit individual slots." : "Here’s what’s happening with your academic schedule today."}</p></div>
+            <div className="welcome-actions"><button className="btn-soft" onClick={() => setNotice("PDF and Excel export will be connected after backend integration.")}><Download size={16} /> Export</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
           </section>
-
           {notice && <div className="notice-banner" role="status">{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
-
           <section className="stats-grid">
             <article className="stat-card"><div className="stat-top"><span>Total classes</span><div className="stat-icon purple"><GraduationCap size={18} /></div></div><div className="stat-value">08</div><div className="stat-foot"><span className="trend-up">+2</span> from previous semester</div></article>
             <article className="stat-card"><div className="stat-top"><span>Faculty members</span><div className="stat-icon blue"><Users size={18} /></div></div><div className="stat-value">16</div><div className="stat-foot">Across <strong>08</strong> subject areas</div></article>
             <article className="stat-card"><div className="stat-top"><span>Weekly periods</span><div className="stat-icon amber"><Clock3 size={18} /></div></div><div className="stat-value">150</div><div className="stat-foot">Across <strong>5</strong> working days</div></article>
-            <article className="stat-card"><div className="stat-top"><span>Schedule health</span><div className="stat-icon green"><ShieldCheck size={18} /></div></div><div className="stat-value">98<span className="value-suffix">%</span></div><div className="stat-foot"><span className="health-dot" /> Demo data · No critical conflicts</div></article>
+            <article className="stat-card"><div className="stat-top"><span>Schedule health</span><div className="stat-icon green"><ShieldCheck size={18} /></div></div><div className="stat-value">98<span className="value-suffix">%</span></div><div className="stat-foot"><span className="health-dot" /> Demo data · Sample schedule</div></article>
           </section>
-
           <section className="content-grid">
             <article className="panel timetable-panel">
-              <div className="panel-heading"><div><div className="section-kicker">SCHEDULE OVERVIEW</div><h2>Class timetable</h2><p>Computer Science · Semester V · Section A</p></div><button className="filter-button"><SlidersHorizontal size={15} /> Filters <ChevronDown size={14} /></button></div>
-              <div className="timetable-toolbar"><div className="view-tabs"><button className="selected">Weekly view</button><button onClick={() => setShowAllDays(false)}>Daily view</button></div><div className="week-control"><button aria-label="Previous week"><ChevronLeft size={16} /></button><span>18 – 22 Dec, 2026</span><button aria-label="Next week"><ChevronRight size={16} /></button></div></div>
+              <div className="panel-heading"><div><div className="section-kicker">SCHEDULE WORKSPACE</div><h2>Class timetable</h2><p>Computer Science · Semester V · Section A</p></div><span className="result-count">{filteredCount} matching slots</span></div>
+              <div className="filter-toolbar">
+                <label className="search-field"><Search size={15} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search subject, faculty or room" /></label>
+                <select aria-label="Filter by faculty" value={facultyFilter} onChange={event => setFacultyFilter(event.target.value)}><option>All faculty</option>{facultyMembers.map(name => <option key={name}>{name}</option>)}</select>
+                <select aria-label="Filter by classroom" value={roomFilter} onChange={event => setRoomFilter(event.target.value)}><option>All rooms</option>{rooms.map(room => <option key={room}>{room}</option>)}</select>
+                <button className="clear-filters" onClick={() => { setSearch(""); setFacultyFilter("All faculty"); setRoomFilter("All rooms"); }}>Clear</button>
+              </div>
+              <div className="timetable-toolbar"><div className="view-tabs"><button className={showAllDays ? "selected" : ""} onClick={() => setShowAllDays(true)}>Weekly view</button><button className={!showAllDays ? "selected" : ""} onClick={() => setShowAllDays(false)}>Daily view</button></div><div className="week-control"><button aria-label="Previous day" onClick={() => setSelectedDay(days[Math.max(0, days.indexOf(selectedDay) - 1)])}><ChevronLeft size={16} /></button>{!showAllDays && <select aria-label="Select day" value={selectedDay} onChange={event => setSelectedDay(event.target.value)}>{days.map(day => <option key={day}>{day}</option>)}</select>}<span>18 – 22 Dec, 2026</span><button aria-label="Next day" onClick={() => setSelectedDay(days[Math.min(4, days.indexOf(selectedDay) + 1)])}><ChevronRight size={16} /></button></div></div>
               <div className="timetable-scroll">
-                <div className={`timetable-grid ${showAllDays ? "" : "daily-mode"}`}>
+                <div className={"timetable-grid " + (showAllDays ? "" : "daily-mode")}>
                   <div className="time-head">PERIOD</div>
-                  {(showAllDays ? days : [selectedDay]).map(day => <div className="day-head" key={day}>{day}<span>{day === "Monday" ? "18" : day === "Tuesday" ? "19" : day === "Wednesday" ? "20" : day === "Thursday" ? "21" : "22"} DEC</span></div>)}
+                  {visibleDays.map(day => <div className="day-head" key={day}>{day}<span>{days.indexOf(day) + 18} DEC</span></div>)}
                   {periods.map((period, index) => <div className="grid-row" key={period.label}>
                     <div className="period-cell"><strong>{period.label}</strong><span>{period.time}</span></div>
-                    {(showAllDays ? days : [selectedDay]).map(day => {
+                    {visibleDays.map(day => {
                       const item = schedule[day][index];
-                      return <button key={day + period.label} className={`schedule-cell ${item.tone}`} onClick={() => setNotice(`Selected ${item.subject} · ${day}, ${period.label}. Slot editing and re-optimisation will be added in the timetable workspace.`)}>
-                        <strong>{item.subject}</strong><span>{item.faculty}</span><small>{item.room}</small>
-                      </button>;
+                      const visible = matches(item);
+                      return <div className="slot-wrap" key={day + period.label}>
+                        {visible ? <button className={"schedule-cell " + item.tone + (item.locked ? " is-locked" : "")} onClick={() => openEditor(day, index)} title="Click to edit this assignment">
+                          <span className="slot-tools">{item.locked && <LockKeyhole size={11} />}<Pencil size={11} /></span><strong>{item.subject}</strong><span>{item.faculty}</span><small>{item.room}</small>
+                        </button> : <div className="filtered-slot">Filtered</div>}
+                      </div>;
                     })}
                   </div>)}
                 </div>
               </div>
-              <div className="panel-footer"><div className="legend"><span><i className="legend-dot violet-dot" /> Programming</span><span><i className="legend-dot blue-dot" /> Core subject</span><span><i className="legend-dot green-dot" /> Theory</span><span><i className="legend-dot amber-dot" /> Other</span></div><button className="text-action" onClick={() => setActive("Timetable")}>Open timetable <ChevronRight size={15} /></button></div>
+              <div className="panel-footer"><div className="legend"><span><i className="legend-dot violet-dot" /> Programming</span><span><i className="legend-dot blue-dot" /> Core subject</span><span><i className="legend-dot green-dot" /> Theory</span><span><i className="legend-dot amber-dot" /> Other</span></div><span className="editing-hint">Select any slot to edit · Locked slots are protected</span></div>
             </article>
-
             <aside className="right-column">
               <article className="panel generation-card"><div className="generation-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="sparkle-bubble"><WandSparkles size={22} /></div></div><div className="section-kicker">SMART SCHEDULING</div><h3>Build a better-balanced week.</h3><p>Generate a draft schedule while respecting faculty, classroom and class constraints.</p><button className="btn-primary full-width" onClick={handleGenerate}><Sparkles size={16} /> Start generation</button><div className="generation-note"><ShieldCheck size={14} /> Hard constraints come first</div></article>
-              <article className="panel activity-card"><div className="activity-heading"><div><div className="section-kicker">RECENT UPDATES</div><h3>Activity</h3></div><button className="icon-button small"><MoreHorizontal size={18} /></button></div><div className="activity-item"><div className="activity-icon purple"><CalendarDays size={16} /></div><div><strong>Timetable draft created</strong><span>Sample schedule · Today, 10:42 AM</span></div></div><div className="activity-item"><div className="activity-icon blue"><Users size={16} /></div><div><strong>Faculty records updated</strong><span>2 records · Yesterday</span></div></div><div className="activity-item"><div className="activity-icon amber"><LockKeyhole size={16} /></div><div><strong>Approved slots protected</strong><span>Demo status · 16 Dec, 3:20 PM</span></div></div><button className="activity-link" onClick={() => setNotice("Change history will be available when versioning is implemented.")}>View change history <ChevronRight size={14} /></button></article>
+              <article className="panel activity-card"><div className="activity-heading"><div><div className="section-kicker">QUICK GUIDE</div><h3>Slot management</h3></div><div className="activity-icon purple"><Pencil size={15} /></div></div><div className="guide-row"><Pencil size={14} /><span>Click a timetable slot to edit its subject, faculty or room.</span></div><div className="guide-row"><LockKeyhole size={14} /><span>Lock approved assignments to protect them from future changes.</span></div><div className="guide-row"><RotateCcw size={14} /><span>Restore an edited slot to its original sample value.</span></div><div className="demo-disclaimer"><AlertCircle size={14} /> Changes are temporary demo data in this browser.</div></article>
             </aside>
           </section>
-          <footer className="page-footer"><span>Schedulr <span className="footer-dot">·</span> Academic Timetable Planning System</span><span>DEMO ENVIRONMENT <span className="footer-dot">·</span> Version 0.1.0</span></footer>
+          <footer className="page-footer"><span>Schedulr <span className="footer-dot">·</span> Academic Timetable Planning System</span><span>DEMO ENVIRONMENT <span className="footer-dot">·</span> Version 0.2.0</span></footer>
         </div>
       </main>
+
+      {editing && draft && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditing(null); }}>
+        <section className="editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+          <div className="modal-heading"><div><div className="section-kicker">EDIT ASSIGNMENT</div><h2 id="editor-title">{editing.day} · {periods[editing.index].label}</h2><p>{periods[editing.index].time}</p></div><button className="modal-close" onClick={() => setEditing(null)} aria-label="Close"><X size={18} /></button></div>
+          {editing.item.locked && <div className="locked-message"><LockKeyhole size={15} /> This assignment is locked. Unlock it before editing.</div>}
+          <label className="field-label">Subject<select disabled={!!editing.item.locked} value={draft.subject} onChange={event => setDraft({ ...draft, subject: event.target.value, tone: toneFor(event.target.value) })}>{subjects.map(subject => <option key={subject}>{subject}</option>)}</select></label>
+          <label className="field-label">Faculty<select disabled={!!editing.item.locked} value={draft.faculty} onChange={event => setDraft({ ...draft, faculty: event.target.value })}>{facultyMembers.map(person => <option key={person}>{person}</option>)}</select></label>
+          <label className="field-label">Classroom<select disabled={!!editing.item.locked} value={draft.room} onChange={event => setDraft({ ...draft, room: event.target.value })}>{rooms.map(room => <option key={room}>{room}</option>)}</select></label>
+          <div className="modal-actions"><button className="btn-soft" onClick={() => { toggleLock(editing.day, editing.index); setEditing(null); }}>{editing.item.locked ? <><LockKeyhole size={15} /> Unlock slot</> : <><LockKeyhole size={15} /> Lock slot</>}</button><button className="btn-primary" disabled={!!editing.item.locked || (draft.subject === editing.item.subject && draft.faculty === editing.item.faculty && draft.room === editing.item.room)} onClick={saveDraft}><Check size={15} /> Review change</button></div>
+          <button className="revert-action" onClick={() => { revertSlot(editing.day, editing.index); setEditing(null); }}><RotateCcw size={14} /> Revert to original assignment</button>
+        </section>
+      </div>}
+
+      {preview && <div className="modal-backdrop"><section className="editor-modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div className="modal-heading"><div><div className="section-kicker">CHANGE REVIEW</div><h2 id="preview-title">Review assignment update</h2><p>{preview.day} · {periods[preview.index].label}</p></div><button className="modal-close" onClick={() => setPreview(null)} aria-label="Close"><X size={18} /></button></div>
+        <div className="comparison-grid"><div><span className="comparison-label">CURRENT ASSIGNMENT</span><strong>{schedule[preview.day][preview.index].subject}</strong><span>{schedule[preview.day][preview.index].faculty}</span><small>{schedule[preview.day][preview.index].room}</small></div><div className="comparison-arrow"><ChevronRight size={18} /></div><div className="proposed-assignment"><span className="comparison-label">PROPOSED ASSIGNMENT</span><strong>{preview.item.subject}</strong><span>{preview.item.faculty}</span><small>{preview.item.room}</small></div></div>
+        <div className="preview-note"><AlertCircle size={16} /> This first frontend milestone updates the selected slot only. Automatic conflict detection and rescheduling will be implemented with the scheduling logic in the next milestone.</div>
+        <div className="modal-actions"><button className="btn-soft" onClick={() => setPreview(null)}>Cancel</button><button className="btn-primary" onClick={confirmChange}><Check size={15} /> Confirm change</button></div>
+      </section></div>}
     </div>
   );
 }
-
 export default App;
