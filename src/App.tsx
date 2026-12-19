@@ -14,6 +14,7 @@ type Slot = { day: string; index: number; item: Assignment };
 type OtherClassSlot = { className: string; day: string; index: number; item: Assignment };
 type SubjectRecord = { id: number; className: string; name: string; faculty: string[]; weeklyHours: number };
 type FacultyRecord = { id: number; staffId: string; name: string; designation: FacultyDesignation };
+type ClassRecord = { id: number; className: string };
 type RepairPreview = OtherClassSlot & { fromDay: string; fromIndex: number };
 type ChangePreview = Slot & { repairs: RepairPreview[] };
 
@@ -90,7 +91,11 @@ const toneFor = (subject: string) => {
 
 function App() {
   const [active, setActive] = useState("Overview");
-  const [classes, setClasses] = useState(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
+  const [classRecords, setClassRecords] = useState<ClassRecord[]>([]);
+  const classes = classRecords.map(record => record.className);
+  const [classLoading, setClassLoading] = useState(true);
+  const [classSaving, setClassSaving] = useState(false);
+  const [classError, setClassError] = useState("");
   const [facultyRecords, setFacultyRecords] = useState<FacultyRecord[]>([]);
   const facultyMembers = facultyRecords.map(record => record.name);
   const [designations, setDesignations] = useState<Record<string, FacultyDesignation>>({});
@@ -150,7 +155,126 @@ function App() {
     }
   };
 
-  useEffect(() => { void loadFaculty(); }, []);
+  const loadClasses = async () => {
+    setClassLoading(true);
+    setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes");
+      if (!response.ok) throw new Error("Unable to load class records (HTTP " + response.status + ").");
+      const records = await response.json() as ClassRecord[];
+      setClassRecords(records);
+      const names = records.map(record => record.className);
+      setSelectedClass(current => names.includes(current) ? current : (names[0] ?? ""));
+      setSubjectClass(current => names.includes(current) ? current : (names[0] ?? ""));
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Could not connect to the class service. Check that the backend is running.");
+    } finally {
+      setClassLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadFaculty(); void loadClasses(); }, []);
+
+  const addClass = async (className: string) => {
+    const name = className.trim();
+    if (!name) return;
+    setClassSaving(true); setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ className: name })
+      });
+      if (!response.ok) {
+        let message = "Class could not be saved (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      await loadClasses();
+      setNotice("Class added and saved to the academic database.");
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Class could not be saved.");
+    } finally { setClassSaving(false); }
+  };
+
+  const renameClass = async (oldName: string, newName: string) => {
+    const name = newName.trim();
+    const record = classRecords.find(item => item.className === oldName);
+    if (!record || !name || name === oldName) return;
+    setClassSaving(true); setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes/" + record.id, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ className: name })
+      });
+      if (!response.ok) {
+        let message = "Class could not be updated (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      setSubjectRecords(current => current.map(item => item.className === oldName ? { ...item, className: name } : item));
+      setClassSchedules(current => {
+        const next = { ...current };
+        if (next[oldName]) { next[name] = next[oldName]; delete next[oldName]; }
+        return next;
+      });
+      setSelectedClass(current => current === oldName ? name : current);
+      setSubjectClass(current => current === oldName ? name : current);
+      await loadClasses();
+      setNotice("Class details updated and saved to the academic database.");
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Class could not be updated.");
+    } finally { setClassSaving(false); }
+  };
+
+  const deleteClass = async (className: string) => {
+    const record = classRecords.find(item => item.className === className);
+    if (!record || !window.confirm("Delete this class record? Registered subjects for this class will also be removed from this session.")) return;
+    setClassSaving(true); setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes/" + record.id, { method: "DELETE" });
+      if (!response.ok) throw new Error("Class could not be deleted (HTTP " + response.status + ").");
+      setSubjectRecords(current => current.filter(item => item.className !== className));
+      setClassSchedules(current => { const next = { ...current }; delete next[className]; return next; });
+      await loadClasses();
+      setNotice("Class deleted from the academic database.");
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Class could not be deleted.");
+    } finally { setClassSaving(false); }
+  };
+
+  const deleteAllClasses = async () => {
+    if (!window.confirm("Delete ALL classes? This will also remove all registered subjects from this session. This action cannot be undone.")) return;
+    setClassSaving(true); setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes/all", { method: "DELETE" });
+      if (!response.ok) throw new Error("Class records could not be deleted (HTTP " + response.status + ").");
+      setSubjectRecords([]); setClassSchedules({}); setSelectedClass(""); setSubjectClass(""); setEditingSubjectId(null);
+      await loadClasses();
+      setNotice("All class records were deleted from the academic database.");
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Class records could not be deleted.");
+    } finally { setClassSaving(false); }
+  };
+
+  const importClasses = async (names: string[]) => {
+    if (!names.length) { setImportSummary("No class names were found in the first column."); return; }
+    setClassSaving(true); setClassError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/classes/bulk", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(names)
+      });
+      if (!response.ok) {
+        let message = "Class import failed (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      const imported = await response.json() as ClassRecord[];
+      await loadClasses();
+      setImportSummary("Processed " + names.length + " class name(s); " + imported.length + " new record(s) saved. Existing class names were skipped.");
+    } catch (error) {
+      setClassError(error instanceof Error ? error.message : "Class import failed.");
+    } finally { setClassSaving(false); }
+  };
 
   const saveFacultyRecord = async () => {
     const name = facultyNameDraft.trim();
@@ -419,7 +543,7 @@ function App() {
             <article className="stat-card"><div className="stat-top"><span>Weekly periods</span><div className="stat-icon amber"><Clock3 size={18} /></div></div><div className="stat-value">150</div><div className="stat-foot">Across <strong>5</strong> working days</div></article>
             <article className="stat-card"><div className="stat-top"><span>Schedule health</span><div className="stat-icon green"><ShieldCheck size={18} /></div></div><div className="stat-value">98<span className="value-suffix">%</span></div><div className="stat-foot"><span className="health-dot" /> Demo data · Sample schedule</div></article>
           </section>}
-          {active === "Classes" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">ACADEMIC STRUCTURE</div><h2>Class management</h2><p>Create classes or import a class list from Excel.</p></div><div className="management-actions"><button className="btn-danger-soft" disabled={classes.length===0} onClick={()=>{if(window.confirm("Delete ALL classes? This will also remove all registered subjects. This action cannot be undone.")){setClasses([]);setSubjectRecords([]);setSelectedClass("");setSubjectClass("");setEditingSubjectId(null);setNotice("All class records and their registered subjects were deleted.");}}}>Delete all</button><button className="btn-soft" onClick={()=>{const sheet=XLSX.utils.aoa_to_sheet([["Class Name"],[],[],[],[],[],[],[],[],[]]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Classes");XLSX.writeFile(book,"Class_Import_Template.xlsx");}}><Download size={14}/> Download template</button><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const sheet=book.Sheets[book.SheetNames[0]];const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:""}) as unknown[][];const values=rows.map(row=>String(row[0]??"").trim()).filter(value=>value&&!["class name","class","classes"].includes(value.toLowerCase()));const unique=Array.from(new Set(values));setClasses(current=>Array.from(new Set([...current,...unique])));setImportSummary("Imported "+unique.length+" unique class name(s) from the first column of "+file.name+".");}catch{setImportSummary("Could not read workbook. Use the first column for class names.");}event.target.value="";}}/></label><button className="btn-primary" onClick={() => { const value = window.prompt("Enter class, semester and section"); if (value?.trim() && !classes.includes(value.trim())) setClasses(current => [...current, value.trim()]); }}>+ Add class</button></div></div>{importSummary && <div className="import-summary">{importSummary}</div>}<div className="management-list">{classes.map((item, index) => <div className="management-row" key={item}><div className="management-avatar"><GraduationCap size={17}/></div><div className="management-copy"><strong>{item}</strong><span>Department class record · {index + 1}</span></div><button className="btn-soft" onClick={() => { const value = window.prompt("Edit class name", item); if (value?.trim()) { setClasses(current => current.map(name => name === item ? value.trim() : name)); if (selectedClass === item) setSelectedClass(value.trim()); } }}>Edit</button><button className="text-action" onClick={() => { if (classes.length > 1 && window.confirm("Delete this class record?")) setClasses(current => current.filter(name => name !== item)); }}>Delete</button></div>)}</div></section>}
+          {active === "Classes" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">ACADEMIC STRUCTURE</div><h2>Class management</h2><p>Create classes or import a class list from Excel. Records are stored in the academic database.</p></div><div className="management-actions"><button className="btn-danger-soft" disabled={classes.length===0||classSaving} onClick={()=>void deleteAllClasses()}>Delete all</button><button className="btn-soft" onClick={()=>{const sheet=XLSX.utils.aoa_to_sheet([["Class Name"],[],[],[],[],[],[],[],[],[]]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Classes");XLSX.writeFile(book,"Class_Import_Template.xlsx");}}><Download size={14}/> Download template</button><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" disabled={classSaving} onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const sheet=book.Sheets[book.SheetNames[0]];const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:""}) as unknown[][];const values=Array.from(new Set(rows.map(row=>String(row[0]??"").trim()).filter(value=>value&&!["class name","class","classes"].includes(value.toLowerCase()))));await importClasses(values);setImportSummary(current=>current+" · Source: "+file.name);}catch{setImportSummary("Could not read workbook. Use the first column for class names.");}event.target.value="";}}/></label><button className="btn-primary" disabled={classSaving} onClick={() => { const value = window.prompt("Enter class, semester and section"); if (value?.trim()) void addClass(value.trim()); }}>+ Add class</button></div></div>{classError && <div className="notice-banner" role="alert">{classError}<button onClick={()=>setClassError("")}>Dismiss</button></div>}{importSummary && <div className="import-summary">{importSummary}</div>}{classLoading ? <div className="subject-empty"><strong>Loading class records…</strong><span>Connecting to the academic database.</span></div> : classes.length===0 ? <div className="subject-empty"><GraduationCap size={24}/><strong>No classes registered yet</strong><span>Add a class or import your class list to begin.</span></div> : <div className="management-list">{classes.map((item, index) => <div className="management-row" key={item}><div className="management-avatar"><GraduationCap size={17}/></div><div className="management-copy"><strong>{item}</strong><span>Database class record · {index + 1}</span></div><button className="btn-soft" disabled={classSaving} onClick={() => { const value = window.prompt("Edit class name", item); if (value?.trim()) void renameClass(item, value.trim()); }}>Edit</button><button className="text-action" disabled={classSaving} onClick={() => void deleteClass(item)}>Delete</button></div>)}</div>}</section>}
           {active === "Subjects" && <section className="panel management-panel subject-management">
             <div className="panel-heading"><div><div className="section-kicker">SUBJECT & TEACHING LOAD</div><h2>Subject management</h2><p>Register weekly subject requirements for each class and assign eligible staff members.</p></div><div className="management-actions"><span className="result-count">{subjectRecords.length} subjects</span><button className="btn-danger-soft" disabled={subjectRecords.length===0} onClick={()=>{if(window.confirm("Delete ALL registered subjects and their staff assignments? This action cannot be undone.")){setSubjectRecords([]);resetSubjectForm();setNotice("All registered subjects and staff assignments were deleted.");}}}>Delete all</button></div></div>
             <div className="subject-form">
