@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   Bell, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
@@ -13,6 +13,7 @@ type Assignment = { subject: string; faculty: string; room: string; tone: string
 type Slot = { day: string; index: number; item: Assignment };
 type OtherClassSlot = { className: string; day: string; index: number; item: Assignment };
 type SubjectRecord = { id: number; className: string; name: string; faculty: string[]; weeklyHours: number };
+type FacultyRecord = { id: number; staffId: string; name: string; designation: FacultyDesignation };
 type RepairPreview = OtherClassSlot & { fromDay: string; fromIndex: number };
 type ChangePreview = Slot & { repairs: RepairPreview[] };
 
@@ -91,23 +92,29 @@ const toneFor = (subject: string) => {
 function App() {
   const [active, setActive] = useState("Overview");
   const [classes, setClasses] = useState(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
-  const [facultyMembers, setFacultyMembers] = useState<string[]>(initialFacultyMembers);
-  const [designations, setDesignations] = useState<Record<string, FacultyDesignation>>(() => Object.fromEntries(initialFacultyMembers.map((name,index) => [name, index < 6 ? "Associate Professor" : "Assistant Professor"])));
-  const [adminFaculty, setAdminFaculty] = useState(initialFacultyMembers[0]);
+  const [facultyRecords, setFacultyRecords] = useState<FacultyRecord[]>([]);
+  const [facultyMembers, setFacultyMembers] = useState<string[]>([]);
+  const [designations, setDesignations] = useState<Record<string, FacultyDesignation>>({});
+  const [facultyLoading, setFacultyLoading] = useState(true);
+  const [facultySaving, setFacultySaving] = useState(false);
+  const [facultyError, setFacultyError] = useState("");
+  const [adminFaculty, setAdminFaculty] = useState("");
   const [adminDesignationDraft, setAdminDesignationDraft] = useState<FacultyDesignation>("Associate Professor");
   const [facultyModalOpen, setFacultyModalOpen] = useState(false);
   const [facultyNameDraft, setFacultyNameDraft] = useState("");
+  const [facultyStaffIdDraft, setFacultyStaffIdDraft] = useState("");
   const [facultyDesignationDraft, setFacultyDesignationDraft] = useState<FacultyDesignation>("Assistant Professor");
   const [editingFacultyName, setEditingFacultyName] = useState<string | null>(null);
+  const [editingFacultyRecordId, setEditingFacultyRecordId] = useState<number | null>(null);
   const [rooms, setRooms] = useState<string[]>(initialRooms);
-  const [availability, setAvailability] = useState<Record<string, Record<string, boolean>>>(() => Object.fromEntries(initialFacultyMembers.map(name => [name, Object.fromEntries(days.map(day => [day, true]))])));
+  const [availability, setAvailability] = useState<Record<string, Record<string, boolean>>>({});
   const [workingDays, setWorkingDays] = useState<string[]>(days);
   const [periodCount, setPeriodCount] = useState(5);
   const [academicYear, setAcademicYear] = useState("2026–2027");
   const [subjectRecords, setSubjectRecords] = useState<SubjectRecord[]>([]);
   const [subjectClass, setSubjectClass] = useState("Computer Science · Semester V · Section A");
   const [subjectName, setSubjectName] = useState("");
-  const [subjectStaff, setSubjectStaff] = useState<string[]>([initialFacultyMembers[0]]);
+  const [subjectStaff, setSubjectStaff] = useState<string[]>([""]);
   const [subjectHours, setSubjectHours] = useState("5");
   const [editingSubjectId, setEditingSubjectId] = useState<number | null>(null);
   const [selectedClass, setSelectedClass] = useState("Computer Science · Semester V · Section A");
@@ -126,6 +133,100 @@ function App() {
   const [draft, setDraft] = useState<Assignment | null>(null);
   const [preview, setPreview] = useState<ChangePreview | null>(null);
   const [otherClassSlots, setOtherClassSlots] = useState<OtherClassSlot[]>(initialOtherClassSlots);
+
+  const loadFaculty = async () => {
+    setFacultyLoading(true);
+    setFacultyError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/faculties");
+      if (!response.ok) throw new Error("Unable to load faculty records (HTTP " + response.status + ").");
+      const records = await response.json() as FacultyRecord[];
+      setFacultyRecords(records);
+      setFacultyMembers(records.map(record => record.name));
+      setDesignations(Object.fromEntries(records.map(record => [record.name, record.designation as FacultyDesignation])));
+      setAdminFaculty(current => records.some(record => record.name === current) ? current : (records[0]?.name ?? ""));
+    } catch (error) {
+      setFacultyError(error instanceof Error ? error.message : "Could not connect to the faculty service. Check that the backend is running.");
+    } finally {
+      setFacultyLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadFaculty(); }, []);
+
+  const saveFacultyRecord = async () => {
+    const name = facultyNameDraft.trim();
+    const staffId = facultyStaffIdDraft.trim();
+    if (!name || !staffId) {
+      setFacultyError("Staff ID and faculty name are required.");
+      return;
+    }
+    setFacultySaving(true);
+    setFacultyError("");
+    try {
+      const editingRecord = editingFacultyRecordId === null ? null : facultyRecords.find(record => record.id === editingFacultyRecordId);
+      const response = await fetch(editingRecord ? "http://localhost:8080/api/faculties/" + editingRecord.id : "http://localhost:8080/api/faculties", {
+        method: editingRecord ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId, name, designation: facultyDesignationDraft })
+      });
+      if (!response.ok) {
+        let message = "Faculty could not be saved (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      const oldName = editingRecord?.name;
+      await loadFaculty();
+      if (oldName && oldName !== name) {
+        setClassSchedules(current => Object.fromEntries(Object.entries(current).map(([className, classSchedule]) => [className, Object.fromEntries(Object.entries(classSchedule).map(([day, slots]) => [day, slots.map(slot => slot.faculty === oldName ? { ...slot, faculty: name } : slot)]))])));
+        setOtherClassSlots(current => current.map(slot => slot.item.faculty === oldName ? { ...slot, item: { ...slot.item, faculty: name } } : slot));
+        if (adminFaculty === oldName) setAdminFaculty(name);
+        if (facultyFilter === oldName) setFacultyFilter(name);
+      }
+      setFacultyModalOpen(false);
+      setNotice(editingRecord ? "Faculty details updated successfully." : "Faculty member added successfully.");
+    } catch (error) {
+      setFacultyError(error instanceof Error ? error.message : "Faculty could not be saved.");
+    } finally {
+      setFacultySaving(false);
+    }
+  };
+
+  const deleteFacultyRecord = async (record: FacultyRecord) => {
+    if (!window.confirm("Remove " + record.name + " (" + record.staffId + ")? Existing timetable assignments will remain unchanged.")) return;
+    setFacultyError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/faculties/" + record.id, { method: "DELETE" });
+      if (!response.ok) throw new Error("Faculty could not be deleted (HTTP " + response.status + ").");
+      await loadFaculty();
+      setNotice("Faculty member deleted successfully.");
+    } catch (error) {
+      setFacultyError(error instanceof Error ? error.message : "Faculty could not be deleted.");
+    }
+  };
+
+  const deleteAllFacultyRecords = async () => {
+    if (!window.confirm("Delete ALL faculty members? This will also clear registered subject staff assignments and availability records. This action cannot be undone.")) return;
+    setFacultySaving(true);
+    setFacultyError("");
+    try {
+      const responses = await Promise.all(facultyRecords.map(record => fetch("http://localhost:8080/api/faculties/" + record.id, { method: "DELETE" })));
+      const failed = responses.find(response => !response.ok);
+      if (failed) throw new Error("Some faculty records could not be deleted (HTTP " + failed.status + ").");
+      await loadFaculty();
+      setAvailability({});
+      setSubjectRecords([]);
+      setSubjectStaff([""]);
+      setAdminFaculty("");
+      setFacultyFilter("All faculty");
+      setNotice("All faculty records and their subject staff assignments were deleted.");
+    } catch (error) {
+      setFacultyError(error instanceof Error ? error.message : "Faculty records could not be deleted.");
+      await loadFaculty();
+    } finally {
+      setFacultySaving(false);
+    }
+  };
 
   const visibleDays = showAllDays ? days : [selectedDay];
   const rankedFaculty = [...facultyMembers].sort((a,b) => {
@@ -312,8 +413,11 @@ function App() {
             {subjectRecords.length === 0 ? <div className="subject-empty"><BookOpen size={24}/><strong>No subjects added yet</strong><span>Add the first subject using the form above.</span></div> : <div className="subject-record-list">{subjectRecords.map(record => { const allocation = getStaffAllocation(record); return <article className="subject-record" key={record.id}><div className="subject-record-main"><div className="management-avatar"><BookOpen size={17}/></div><div className="management-copy"><strong>{record.name}</strong><span>{record.className}</span></div><div className="subject-hours"><strong>{record.weeklyHours}/30</strong><span>periods / week</span></div></div><div className="allocation-area"><div className="allocation-label">STAFF PERIOD DISTRIBUTION</div>{record.faculty.map(staff => <div className="allocation-row" key={staff}><span>{staff}</span><div className="allocation-track"><i style={{width: (record.weeklyHours ? allocation[staff] / record.weeklyHours * 100 : 0) + "%"}} /></div><strong>{allocation[staff]} {allocation[staff] === 1 ? "period" : "periods"}</strong></div>)}<div className="allocation-total">Total allocated: <strong>{Object.values(allocation).reduce((sum, value) => sum + value, 0)} / {record.weeklyHours} periods</strong></div></div><div className="subject-record-actions"><button className="btn-soft" onClick={() => { setEditingSubjectId(record.id); setSubjectClass(record.className); setSubjectName(record.name); setSubjectStaff([...record.faculty]); setSubjectHours(String(record.weeklyHours)); window.scrollTo({top:0,behavior:"smooth"}); }}>Edit</button><button className="text-action" onClick={() => { if (window.confirm("Delete " + record.name + " for " + record.className + "?")) setSubjectRecords(current => current.filter(item => item.id !== record.id)); }}>Delete</button></div></article>; })}</div>}
             <div className="subject-rule-note"><AlertCircle size={15}/><span>Workload-aware distribution is an estimate based on other registered subject hours. The final timetable engine will validate actual period availability, prevent staff clashes across classes, and place each required period.</span></div>
           </section>}
-          {active === "Faculty" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">STAFF DIRECTORY</div><h2>Faculty management</h2><p>Manage faculty names and professional designations.</p></div><div className="management-actions"><button className="btn-danger-soft" disabled={facultyMembers.length===0} onClick={()=>{if(window.confirm("Delete ALL faculty members? This will also clear registered subject staff assignments and availability records. This action cannot be undone.")){setFacultyMembers([]);setDesignations({});setAvailability({});setSubjectRecords([]);setSubjectStaff([""]);setAdminFaculty("");setFacultyFilter("All faculty");setNotice("All faculty members and their subject staff assignments were deleted.");}}}>Delete all</button><button className="btn-soft" onClick={()=>{const sheet=XLSX.utils.aoa_to_sheet([["Faculty Name"],[],[],[],[],[],[],[],[],[]]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Faculty");XLSX.writeFile(book,"Faculty_Import_Template.xlsx");}}><Download size={14}/> Download template</button><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const sheet=book.Sheets[book.SheetNames[0]];const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:""}) as unknown[][];const values=rows.map(row=>String(row[0]??"").trim()).filter(value=>value&&!["faculty name","staff name","name"].includes(value.toLowerCase()));const unique=Array.from(new Set(values)).filter(name=>!facultyMembers.includes(name));setFacultyMembers(current=>Array.from(new Set([...current,...unique])));setDesignations(current=>({...current,...Object.fromEntries(unique.map(name=>[name,"Assistant Professor" as FacultyDesignation]))}));setImportSummary("Imported "+unique.length+" new staff member(s) from the first column of "+file.name+". Imported staff default to Assistant Professor; update designations in Administration.");}catch{setImportSummary("Could not read workbook. Use the first column for faculty names.");}event.target.value="";}}/></label><button className="btn-primary" onClick={()=>{setEditingFacultyName(null);setFacultyNameDraft("");setFacultyDesignationDraft("Assistant Professor");setFacultyModalOpen(true);}}>+ Add faculty</button></div></div>{importSummary && <div className="import-summary">{importSummary}</div>}<div className="management-list">{rankedFaculty.map((item,index)=><div className="management-row" key={item}><div className="management-avatar staff"><Users size={17}/></div><div className="management-copy"><strong>{item}</strong><span>{designations[item]??"Assistant Professor"} · Rank {index+1}</span></div><button className="btn-soft" onClick={()=>{setEditingFacultyName(item);setFacultyNameDraft(item);setFacultyDesignationDraft(designations[item]??"Assistant Professor");setFacultyModalOpen(true);}}>Edit</button><button className="text-action" onClick={()=>{if(facultyMembers.length>1&&window.confirm("Remove this faculty member? Existing timetable assignments will remain unchanged.")){setFacultyMembers(current=>current.filter(name=>name!==item));setDesignations(current=>{const next={...current};delete next[item];return next;});}}}>Delete</button></div>)}</div>
-            {facultyModalOpen && <div className="faculty-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setFacultyModalOpen(false);}}><section className="faculty-modal" role="dialog" aria-modal="true" aria-labelledby="faculty-modal-title"><div className="faculty-modal-heading"><div><div className="section-kicker">{editingFacultyName?"UPDATE STAFF RECORD":"NEW STAFF RECORD"}</div><h2 id="faculty-modal-title">{editingFacultyName?"Edit faculty member":"Add faculty member"}</h2><p>Enter the staff member's name and academic designation.</p></div><button className="modal-close" aria-label="Close" onClick={()=>setFacultyModalOpen(false)}><X size={18}/></button></div><label className="faculty-modal-field">Faculty name<input autoFocus value={facultyNameDraft} onChange={event=>setFacultyNameDraft(event.target.value)} placeholder="e.g. S. Karthik"/></label><label className="faculty-modal-field">Designation<select value={facultyDesignationDraft} onChange={event=>setFacultyDesignationDraft(event.target.value as FacultyDesignation)}><option value="HOD">HOD</option><option value="Associate Professor">Associate Professor</option><option value="Assistant Professor">Assistant Professor</option></select></label><div className="faculty-modal-note"><ShieldCheck size={15}/> HOD can be selected as a staff designation by an administrator.</div><div className="faculty-modal-actions"><button className="btn-soft" onClick={()=>setFacultyModalOpen(false)}>Cancel</button><button className="btn-primary" disabled={!facultyNameDraft.trim()||(facultyMembers.includes(facultyNameDraft.trim())&&facultyNameDraft.trim()!==editingFacultyName)} onClick={()=>{const nextName=facultyNameDraft.trim();if(!nextName)return;if(editingFacultyName){const oldName=editingFacultyName;setFacultyMembers(current=>current.map(name=>name===oldName?nextName:name));setClassSchedules(current=>Object.fromEntries(Object.entries(current).map(([className,classSchedule])=>[className,Object.fromEntries(Object.entries(classSchedule).map(([day,slots])=>[day,slots.map(slot=>slot.faculty===oldName?{...slot,faculty:nextName}:slot)]))])));setOtherClassSlots(current=>current.map(slot=>slot.item.faculty===oldName?{...slot,item:{...slot.item,faculty:nextName}}:slot));setDesignations(current=>{const next={...current};delete next[oldName];next[nextName]=facultyDesignationDraft;return next;});if(adminFaculty===oldName)setAdminFaculty(nextName);if(facultyFilter===oldName)setFacultyFilter(nextName);}else{setFacultyMembers(current=>[...current,nextName]);setDesignations(current=>({...current,[nextName]:facultyDesignationDraft}));}setFacultyModalOpen(false);setNotice(editingFacultyName?"Faculty details updated.":"Faculty member added successfully.");}}> {editingFacultyName?"Save changes":"Add faculty member"}</button></div></section></div>}
+          {active === "Faculty" && <section className="panel management-panel">
+            <div className="panel-heading"><div><div className="section-kicker">STAFF DIRECTORY</div><h2>Faculty management</h2><p>Manage faculty records, Staff IDs and professional designations.</p></div><div className="management-actions"><button className="btn-danger-soft" disabled={facultyMembers.length===0||facultySaving} onClick={deleteAllFacultyRecords}>Delete all</button><button className="btn-primary" onClick={()=>{setEditingFacultyName(null);setEditingFacultyRecordId(null);setFacultyNameDraft("");setFacultyStaffIdDraft("");setFacultyDesignationDraft("Assistant Professor");setFacultyError("");setFacultyModalOpen(true);}}>+ Add faculty</button></div></div>
+            {facultyError && <div className="notice-banner" role="alert">{facultyError}<button onClick={()=>setFacultyError("")}>Dismiss</button></div>}
+            {facultyLoading ? <div className="subject-empty"><strong>Loading faculty records…</strong><span>Connecting to the academic database.</span></div> : facultyRecords.length===0 ? <div className="subject-empty"><Users size={24}/><strong>No faculty records found</strong><span>Add your first faculty member to begin the staff directory.</span></div> : <div className="management-list">{rankedFaculty.map((item,index)=>{const record=facultyRecords.find(person=>person.name===item);if(!record)return null;return <div className="management-row" key={record.id}><div className="management-avatar staff"><Users size={17}/></div><div className="management-copy"><strong>{item}</strong><span>{record.staffId} · {record.designation} · Rank {index+1}</span></div><button className="btn-soft" disabled={facultySaving} onClick={()=>{setEditingFacultyName(item);setEditingFacultyRecordId(record.id);setFacultyNameDraft(item);setFacultyStaffIdDraft(record.staffId);setFacultyDesignationDraft(record.designation as FacultyDesignation);setFacultyError("");setFacultyModalOpen(true);}}>Edit</button><button className="text-action" disabled={facultySaving} onClick={()=>void deleteFacultyRecord(record)}>Delete</button></div>;})}</div>}
+            {facultyModalOpen && <div className="faculty-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget&&!facultySaving)setFacultyModalOpen(false);}}><section className="faculty-modal" role="dialog" aria-modal="true" aria-labelledby="faculty-modal-title"><div className="faculty-modal-heading"><div><div className="section-kicker">{editingFacultyName?"UPDATE STAFF RECORD":"NEW STAFF RECORD"}</div><h2 id="faculty-modal-title">{editingFacultyName?"Edit faculty member":"Add faculty member"}</h2><p>Enter the Staff ID, faculty name and academic designation.</p></div><button className="modal-close" aria-label="Close" disabled={facultySaving} onClick={()=>setFacultyModalOpen(false)}><X size={18}/></button></div><label className="faculty-modal-field">Staff ID<input autoFocus value={facultyStaffIdDraft} onChange={event=>setFacultyStaffIdDraft(event.target.value)} placeholder="e.g. 123 or BHC-STE-00123" maxLength={13}/><small>Enter 1–5 digits. The BHC-STE prefix is added automatically.</small></label><label className="faculty-modal-field">Faculty name<input value={facultyNameDraft} onChange={event=>setFacultyNameDraft(event.target.value)} placeholder="e.g. S. Karthik" maxLength={100}/></label><label className="faculty-modal-field">Designation<select value={facultyDesignationDraft} onChange={event=>setFacultyDesignationDraft(event.target.value as FacultyDesignation)}><option value="HOD">HOD</option><option value="Associate Professor">Associate Professor</option><option value="Assistant Professor">Assistant Professor</option></select></label><div className="faculty-modal-note"><ShieldCheck size={15}/> HOD can be selected as a staff designation by an administrator.</div>{facultyError && <div className="import-summary" role="alert">{facultyError}</div>}<div className="faculty-modal-actions"><button className="btn-soft" disabled={facultySaving} onClick={()=>setFacultyModalOpen(false)}>Cancel</button><button className="btn-primary" disabled={facultySaving||!facultyNameDraft.trim()||!facultyStaffIdDraft.trim()} onClick={()=>void saveFacultyRecord()}>{facultySaving?"Saving…":editingFacultyName?"Save changes":"Add faculty member"}</button></div></section></div>}
           </section>}
           {active === "Administration" && <section className="panel management-panel admin-designation-panel">
             <div className="panel-heading"><div><div className="section-kicker">ADMIN CONTROL CENTRE</div><h2>Faculty designation & hierarchy</h2><p>Only administrators can update designations. Faculty members cannot edit their own designation from the staff directory.</p></div></div>
