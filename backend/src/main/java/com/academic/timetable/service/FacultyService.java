@@ -50,7 +50,6 @@ public class FacultyService {
     @Transactional
     public void deleteFaculty(Long id) {
         Faculty faculty = getFacultyById(id);
-        subjectService.removeFaculty(faculty.getName());
         facultyRepository.delete(faculty);
     }
 

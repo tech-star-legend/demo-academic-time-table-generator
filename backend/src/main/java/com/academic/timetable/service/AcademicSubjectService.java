@@ -61,7 +61,7 @@ public class AcademicSubjectService {
     public void deleteSubject(Long id) { subjectRepository.delete(getSubjectById(id)); }
 
     @Transactional
-    public void deleteAllSubjects() { subjectRepository.deleteAllInBatch(); }
+    public void deleteAllSubjects() { subjectRepository.deleteAll(); }
 
     @Transactional
     public void renameClass(String oldName, String newName) {

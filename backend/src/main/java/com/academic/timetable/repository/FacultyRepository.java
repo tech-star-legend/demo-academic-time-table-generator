@@ -11,4 +11,6 @@ public interface FacultyRepository extends JpaRepository<Faculty, Long> {
     Optional<Faculty> findByStaffId(String staffId);
 
     boolean existsByStaffId(String staffId);
+
+    boolean existsByNameIgnoreCase(String name);
 }

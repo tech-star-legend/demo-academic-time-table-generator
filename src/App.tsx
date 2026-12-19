@@ -375,6 +375,8 @@ function App() {
     setFacultySaving(true);
     setFacultyError("");
     try {
+      const subjectResponse = await fetch("http://localhost:8080/api/subjects/all", { method: "DELETE" });
+      if (!subjectResponse.ok) throw new Error("Registered subjects could not be cleared (HTTP " + subjectResponse.status + ").");
       const responses = await Promise.all(facultyRecords.map(record => fetch("http://localhost:8080/api/faculties/" + record.id, { method: "DELETE" })));
       const failed = responses.find(response => !response.ok);
       if (failed) throw new Error("Some faculty records could not be deleted (HTTP " + failed.status + ").");
