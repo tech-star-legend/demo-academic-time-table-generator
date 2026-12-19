@@ -35,7 +35,6 @@ const periods = [
 ];
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const subjects = ["Java Programming", "Database Systems", "Computer Networks", "Mathematics", "Operating Systems"];
-const initialFacultyMembers = ["S. Karthik", "R. Priya", "M. Arun", "P. Meena", "K. Divya", "A. Nisha", "V. Santhosh", "M. Kavitha", "P. Rajesh", "S. Divya", "A. Kumar", "R. Sangeetha", "K. Prakash", "N. Priya", "J. John", "B. Meena"];
 const initialRooms = ["Lab 02", "Room 204", "Room 205", "Lab 01"];
 const facultyDesignations = ["HOD", "Associate Professor", "Assistant Professor"] as const;
 type FacultyDesignation = typeof facultyDesignations[number];
@@ -93,7 +92,7 @@ function App() {
   const [active, setActive] = useState("Overview");
   const [classes, setClasses] = useState(["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
   const [facultyRecords, setFacultyRecords] = useState<FacultyRecord[]>([]);
-  const [facultyMembers, setFacultyMembers] = useState<string[]>([]);
+  const facultyMembers = facultyRecords.map(record => record.name);
   const [designations, setDesignations] = useState<Record<string, FacultyDesignation>>({});
   const [facultyLoading, setFacultyLoading] = useState(true);
   const [facultySaving, setFacultySaving] = useState(false);
@@ -142,7 +141,6 @@ function App() {
       if (!response.ok) throw new Error("Unable to load faculty records (HTTP " + response.status + ").");
       const records = await response.json() as FacultyRecord[];
       setFacultyRecords(records);
-      setFacultyMembers(records.map(record => record.name));
       setDesignations(Object.fromEntries(records.map(record => [record.name, record.designation as FacultyDesignation])));
       setAdminFaculty(current => records.some(record => record.name === current) ? current : (records[0]?.name ?? ""));
     } catch (error) {
