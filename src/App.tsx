@@ -203,6 +203,31 @@ function App() {
     }
   };
 
+  const saveFacultyDesignation = async () => {
+    const record = facultyRecords.find(item => item.name === adminFaculty);
+    if (!record) return;
+    setFacultySaving(true);
+    setFacultyError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/faculties/" + record.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ staffId: record.staffId, name: record.name, designation: adminDesignationDraft })
+      });
+      if (!response.ok) {
+        let message = "Designation could not be saved (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      await loadFaculty();
+      setNotice("Designation updated and saved to the academic database.");
+    } catch (error) {
+      setFacultyError(error instanceof Error ? error.message : "Designation could not be saved.");
+    } finally {
+      setFacultySaving(false);
+    }
+  };
+
   const deleteAllFacultyRecords = async () => {
     if (!window.confirm("Delete ALL faculty members? This will also clear registered subject staff assignments and availability records. This action cannot be undone.")) return;
     setFacultySaving(true);
@@ -419,7 +444,7 @@ function App() {
           </section>}
           {active === "Administration" && <section className="panel management-panel admin-designation-panel">
             <div className="panel-heading"><div><div className="section-kicker">ADMIN CONTROL CENTRE</div><h2>Faculty designation & hierarchy</h2><p>Only administrators can update designations. Faculty members cannot edit their own designation from the staff directory.</p></div></div>
-            <div className="admin-designation-editor"><label className="field-label">Select faculty member<select value={adminFaculty} onChange={event=>{setAdminFaculty(event.target.value);setAdminDesignationDraft(designations[event.target.value]??"Assistant Professor");}}>{rankedFaculty.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label className="field-label">Designation<select value={adminDesignationDraft} onChange={event=>setAdminDesignationDraft(event.target.value as FacultyDesignation)}>{facultyDesignations.map(value=><option key={value}>{value}</option>)}</select></label><button className="btn-primary" disabled={!adminFaculty} onClick={()=>{setDesignations(current=>({...current,[adminFaculty]:adminDesignationDraft}));setNotice("Designation updated. Faculty hierarchy has been reordered.");}}>Save designation</button></div>
+            <div className="admin-designation-editor"><label className="field-label">Select faculty member<select value={adminFaculty} onChange={event=>{setAdminFaculty(event.target.value);setAdminDesignationDraft(designations[event.target.value]??"Assistant Professor");}}>{rankedFaculty.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label className="field-label">Designation<select value={adminDesignationDraft} onChange={event=>setAdminDesignationDraft(event.target.value as FacultyDesignation)}>{facultyDesignations.map(value=><option key={value}>{value}</option>)}</select></label><button className="btn-primary" disabled={!adminFaculty||facultySaving} onClick={()=>void saveFacultyDesignation()}>{facultySaving?"Saving…":"Save designation"}</button></div>
             <div className="hierarchy-note"><ShieldCheck size={16}/><span>Automatic seniority order: HOD → Associate Professor → Assistant Professor. Within each category, existing staff retain their order and newly added staff appear last.</span></div>
             <div className="management-list">{rankedFaculty.map((name,index)=><div className="management-row" key={name}><div className="management-avatar staff"><Users size={17}/></div><div className="management-copy"><strong>{index+1}. {name}</strong><span>{designations[name]??"Assistant Professor"}</span></div><span className="rank-tag">Rank {index+1}</span></div>)}</div>
           </section>}
