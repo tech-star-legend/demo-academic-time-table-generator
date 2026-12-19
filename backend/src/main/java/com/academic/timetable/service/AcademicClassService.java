@@ -11,6 +11,7 @@ import java.util.NoSuchElementException;
 @Service
 public class AcademicClassService implements CommandLineRunner {
     private final AcademicClassRepository classRepository;
+    private final AcademicSubjectService subjectService;
     private static final List<String> DEFAULT_CLASSES = List.of(
         "Computer Science · Semester V · Section A",
         "Information Technology · Semester V · Section A",
@@ -22,8 +23,9 @@ public class AcademicClassService implements CommandLineRunner {
         "Information Technology · Semester I · Section A"
     );
 
-    public AcademicClassService(AcademicClassRepository classRepository) {
+    public AcademicClassService(AcademicClassRepository classRepository, AcademicSubjectService subjectService) {
         this.classRepository = classRepository;
+        this.subjectService = subjectService;
     }
 
     @Override
@@ -54,13 +56,15 @@ public class AcademicClassService implements CommandLineRunner {
     public AcademicClass updateClass(Long id, AcademicClass updatedClass) {
         validate(updatedClass);
         AcademicClass existing = getClassById(id);
+        String oldName = existing.getClassName();
         String newName = updatedClass.getClassName();
-        if (!existing.getClassName().equalsIgnoreCase(newName)
-                && classRepository.existsByClassNameIgnoreCase(newName)) {
+        if (!oldName.equalsIgnoreCase(newName) && classRepository.existsByClassNameIgnoreCase(newName)) {
             throw new IllegalStateException("This class already exists.");
         }
         existing.setClassName(newName);
-        return classRepository.save(existing);
+        AcademicClass saved = classRepository.save(existing);
+        if (!oldName.equals(newName)) subjectService.renameClass(oldName, newName);
+        return saved;
     }
 
     @Transactional
@@ -73,10 +77,17 @@ public class AcademicClassService implements CommandLineRunner {
     }
 
     @Transactional
-    public void deleteClass(Long id) { classRepository.delete(getClassById(id)); }
+    public void deleteClass(Long id) {
+        AcademicClass record = getClassById(id);
+        subjectService.deleteByClassName(record.getClassName());
+        classRepository.delete(record);
+    }
 
     @Transactional
-    public void deleteAllClasses() { classRepository.deleteAllInBatch(); }
+    public void deleteAllClasses() {
+        subjectService.deleteAllSubjects();
+        classRepository.deleteAllInBatch();
+    }
 
     private void validate(AcademicClass academicClass) {
         if (academicClass == null || academicClass.getClassName() == null

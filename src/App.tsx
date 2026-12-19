@@ -116,6 +116,9 @@ function App() {
   const [periodCount, setPeriodCount] = useState(5);
   const [academicYear, setAcademicYear] = useState("2026–2027");
   const [subjectRecords, setSubjectRecords] = useState<SubjectRecord[]>([]);
+  const [subjectLoading, setSubjectLoading] = useState(true);
+  const [subjectSaving, setSubjectSaving] = useState(false);
+  const [subjectError, setSubjectError] = useState("");
   const [subjectClass, setSubjectClass] = useState("Computer Science · Semester V · Section A");
   const [subjectName, setSubjectName] = useState("");
   const [subjectStaff, setSubjectStaff] = useState<string[]>([""]);
@@ -155,6 +158,21 @@ function App() {
     }
   };
 
+  const loadSubjects = async () => {
+    setSubjectLoading(true);
+    setSubjectError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/subjects");
+      if (!response.ok) throw new Error("Unable to load subject records (HTTP " + response.status + ").");
+      const records = await response.json() as SubjectRecord[];
+      setSubjectRecords(records);
+    } catch (error) {
+      setSubjectError(error instanceof Error ? error.message : "Could not connect to the subject service. Check that the backend is running.");
+    } finally {
+      setSubjectLoading(false);
+    }
+  };
+
   const loadClasses = async () => {
     setClassLoading(true);
     setClassError("");
@@ -173,7 +191,7 @@ function App() {
     }
   };
 
-  useEffect(() => { void loadFaculty(); void loadClasses(); }, []);
+  useEffect(() => { void loadFaculty(); void loadClasses(); void loadSubjects(); }, []);
 
   const addClass = async (className: string) => {
     const name = className.trim();
@@ -211,7 +229,7 @@ function App() {
         try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
         throw new Error(message);
       }
-      setSubjectRecords(current => current.map(item => item.className === oldName ? { ...item, className: name } : item));
+      await loadSubjects();
       setClassSchedules(current => {
         const next = { ...current };
         if (next[oldName]) { next[name] = next[oldName]; delete next[oldName]; }
@@ -233,7 +251,7 @@ function App() {
     try {
       const response = await fetch("http://localhost:8080/api/classes/" + record.id, { method: "DELETE" });
       if (!response.ok) throw new Error("Class could not be deleted (HTTP " + response.status + ").");
-      setSubjectRecords(current => current.filter(item => item.className !== className));
+      await loadSubjects();
       setClassSchedules(current => { const next = { ...current }; delete next[className]; return next; });
       await loadClasses();
       setNotice("Class deleted from the academic database.");
@@ -248,7 +266,7 @@ function App() {
     try {
       const response = await fetch("http://localhost:8080/api/classes/all", { method: "DELETE" });
       if (!response.ok) throw new Error("Class records could not be deleted (HTTP " + response.status + ").");
-      setSubjectRecords([]); setClassSchedules({}); setSelectedClass(""); setSubjectClass(""); setEditingSubjectId(null);
+      await loadSubjects(); setClassSchedules({}); setSelectedClass(""); setSubjectClass(""); setEditingSubjectId(null);
       await loadClasses();
       setNotice("All class records were deleted from the academic database.");
     } catch (error) {
@@ -400,7 +418,7 @@ function App() {
     setSubjectHours("5");
     setEditingSubjectId(null);
   };
-  const saveSubject = () => {
+  const saveSubject = async () => {
     const name = subjectName.trim();
     const hours = Number(subjectHours);
     const assignedFaculty = subjectStaff;
@@ -421,10 +439,62 @@ function App() {
       setNotice("This subject is already registered for the selected class.");
       return;
     }
-    const record: SubjectRecord = { id: editingSubjectId ?? Date.now(), className: subjectClass, name, faculty: assignedFaculty, weeklyHours: hours };
-    setSubjectRecords(current => editingSubjectId === null ? [...current, record] : current.map(item => item.id === editingSubjectId ? record : item));
-    setNotice("Subject details saved. The timetable generator will allocate the required periods among the selected eligible staff.");
-    resetSubjectForm();
+    setSubjectSaving(true);
+    setSubjectError("");
+    try {
+      const editingRecord = editingSubjectId === null ? null : subjectRecords.find(item => item.id === editingSubjectId);
+      const response = await fetch(editingRecord ? "http://localhost:8080/api/subjects/" + editingRecord.id : "http://localhost:8080/api/subjects", {
+        method: editingRecord ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ className: subjectClass, name, faculty: assignedFaculty, weeklyHours: hours })
+      });
+      if (!response.ok) {
+        let message = "Subject could not be saved (HTTP " + response.status + ").";
+        try { const body = await response.json(); if (body.error) message = body.error; } catch { /* use status message */ }
+        throw new Error(message);
+      }
+      await loadSubjects();
+      setNotice(editingRecord ? "Subject details updated and saved to the academic database." : "Subject added and saved to the academic database.");
+      resetSubjectForm();
+    } catch (error) {
+      setSubjectError(error instanceof Error ? error.message : "Subject could not be saved.");
+    } finally {
+      setSubjectSaving(false);
+    }
+  };
+
+  const deleteSubjectRecord = async (record: SubjectRecord) => {
+    if (!window.confirm("Delete " + record.name + " for " + record.className + "?")) return;
+    setSubjectSaving(true);
+    setSubjectError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/subjects/" + record.id, { method: "DELETE" });
+      if (!response.ok) throw new Error("Subject could not be deleted (HTTP " + response.status + ").");
+      await loadSubjects();
+      if (editingSubjectId === record.id) resetSubjectForm();
+      setNotice("Subject deleted from the academic database.");
+    } catch (error) {
+      setSubjectError(error instanceof Error ? error.message : "Subject could not be deleted.");
+    } finally {
+      setSubjectSaving(false);
+    }
+  };
+
+  const deleteAllSubjectRecords = async () => {
+    if (!window.confirm("Delete ALL registered subjects and their staff assignments? This action cannot be undone.")) return;
+    setSubjectSaving(true);
+    setSubjectError("");
+    try {
+      const response = await fetch("http://localhost:8080/api/subjects/all", { method: "DELETE" });
+      if (!response.ok) throw new Error("Subject records could not be deleted (HTTP " + response.status + ").");
+      await loadSubjects();
+      resetSubjectForm();
+      setNotice("All subjects were deleted from the academic database.");
+    } catch (error) {
+      setSubjectError(error instanceof Error ? error.message : "Subject records could not be deleted.");
+    } finally {
+      setSubjectSaving(false);
+    }
   };
   const filteredCount = useMemo(() => days.reduce((total, day) => total + schedule[day].filter(item =>
     (facultyFilter === "All faculty" || item.faculty === facultyFilter) &&
@@ -545,7 +615,8 @@ function App() {
           </section>}
           {active === "Classes" && <section className="panel management-panel"><div className="panel-heading"><div><div className="section-kicker">ACADEMIC STRUCTURE</div><h2>Class management</h2><p>Create classes or import a class list from Excel. Records are stored in the academic database.</p></div><div className="management-actions"><button className="btn-danger-soft" disabled={classes.length===0||classSaving} onClick={()=>void deleteAllClasses()}>Delete all</button><button className="btn-soft" onClick={()=>{const sheet=XLSX.utils.aoa_to_sheet([["Class Name"],[],[],[],[],[],[],[],[],[]]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Classes");XLSX.writeFile(book,"Class_Import_Template.xlsx");}}><Download size={14}/> Download template</button><label className="btn-soft import-button"><Upload size={14}/> Import Excel<input type="file" accept=".xlsx,.xls,.csv" disabled={classSaving} onChange={async event=>{const file=event.target.files?.[0];if(!file)return;try{const book=XLSX.read(await file.arrayBuffer());const sheet=book.Sheets[book.SheetNames[0]];const rows=XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:""}) as unknown[][];const values=Array.from(new Set(rows.map(row=>String(row[0]??"").trim()).filter(value=>value&&!["class name","class","classes"].includes(value.toLowerCase()))));await importClasses(values);setImportSummary(current=>current+" · Source: "+file.name);}catch{setImportSummary("Could not read workbook. Use the first column for class names.");}event.target.value="";}}/></label><button className="btn-primary" disabled={classSaving} onClick={() => { const value = window.prompt("Enter class, semester and section"); if (value?.trim()) void addClass(value.trim()); }}>+ Add class</button></div></div>{classError && <div className="notice-banner" role="alert">{classError}<button onClick={()=>setClassError("")}>Dismiss</button></div>}{importSummary && <div className="import-summary">{importSummary}</div>}{classLoading ? <div className="subject-empty"><strong>Loading class records…</strong><span>Connecting to the academic database.</span></div> : classes.length===0 ? <div className="subject-empty"><GraduationCap size={24}/><strong>No classes registered yet</strong><span>Add a class or import your class list to begin.</span></div> : <div className="management-list">{classes.map((item, index) => <div className="management-row" key={item}><div className="management-avatar"><GraduationCap size={17}/></div><div className="management-copy"><strong>{item}</strong><span>Database class record · {index + 1}</span></div><button className="btn-soft" disabled={classSaving} onClick={() => { const value = window.prompt("Edit class name", item); if (value?.trim()) void renameClass(item, value.trim()); }}>Edit</button><button className="text-action" disabled={classSaving} onClick={() => void deleteClass(item)}>Delete</button></div>)}</div>}</section>}
           {active === "Subjects" && <section className="panel management-panel subject-management">
-            <div className="panel-heading"><div><div className="section-kicker">SUBJECT & TEACHING LOAD</div><h2>Subject management</h2><p>Register weekly subject requirements for each class and assign eligible staff members.</p></div><div className="management-actions"><span className="result-count">{subjectRecords.length} subjects</span><button className="btn-danger-soft" disabled={subjectRecords.length===0} onClick={()=>{if(window.confirm("Delete ALL registered subjects and their staff assignments? This action cannot be undone.")){setSubjectRecords([]);resetSubjectForm();setNotice("All registered subjects and staff assignments were deleted.");}}}>Delete all</button></div></div>
+            <div className="panel-heading"><div><div className="section-kicker">SUBJECT & TEACHING LOAD</div><h2>Subject management</h2><p>Register weekly subject requirements for each class and assign eligible staff members.</p></div><div className="management-actions"><span className="result-count">{subjectRecords.length} subjects</span><button className="btn-danger-soft" disabled={subjectRecords.length===0||subjectSaving} onClick={()=>void deleteAllSubjectRecords()}>Delete all</button></div></div>
+            {subjectError && <div className="notice-banner" role="alert">{subjectError}<button onClick={()=>setSubjectError("")}>Dismiss</button></div>}
             <div className="subject-form">
               <div className="subject-form-title">{editingSubjectId === null ? "Add a subject" : "Edit subject details"}</div>
               <div className="subject-form-grid">
@@ -554,10 +625,10 @@ function App() {
                 <label className="field-label">Weekly hours<input type="number" min="1" max="30" value={subjectHours} onChange={event => setSubjectHours(event.target.value)} /><small>Out of 30 periods per class per week</small></label>
                 <div className="field-label staff-picker-field"><span>Staff members</span><div className="subject-staff-rows">{subjectStaff.map((staff,index)=><div className="subject-staff-row" key={index}><select value={staff} onChange={event=>setSubjectStaff(current=>current.map((value,row)=>row===index?event.target.value:value))}><option value="">Select staff member</option>{facultyMembers.filter(person=>person===staff||!subjectStaff.includes(person)).map(person=><option key={person} value={person}>{person}</option>)}</select>{subjectStaff.length>1&&<button type="button" className="text-action" onClick={()=>setSubjectStaff(current=>current.filter((_,row)=>row!==index))}>Remove</button>}</div>)}</div><button type="button" className="btn-soft add-staff-button" disabled={subjectStaff.length>=Number(subjectHours)||subjectStaff.length>=facultyMembers.length} onClick={()=>setSubjectStaff(current=>[...current,""])}>+ Add staff member</button><small>Add one staff member at a time. Maximum staff members: {Number(subjectHours)||0} (weekly hours).</small></div>
               </div>
-              <div className="subject-form-footer"><span>Class weekly load: {selectedClassHours} / 30 periods already assigned · {30 - selectedClassHours} remaining. Staff share the subject hours; they are not duplicated.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" onClick={saveSubject}>{editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
+              <div className="subject-form-footer"><span>Class weekly load: {selectedClassHours} / 30 periods already assigned · {30 - selectedClassHours} remaining. Staff share the subject hours; they are not duplicated.</span><div><button className="btn-soft" onClick={resetSubjectForm}>Clear</button><button className="btn-primary" disabled={subjectSaving||subjectLoading||classLoading||facultyLoading} onClick={()=>void saveSubject()}>{subjectSaving ? "Saving…" : editingSubjectId === null ? "+ Save subject" : "Update subject"}</button></div></div>
             </div>
             <div className="subject-list-heading"><div><h3>Registered subjects</h3><span>Staff allocations are calculated against their estimated workload in other classes.</span></div></div>
-            {subjectRecords.length === 0 ? <div className="subject-empty"><BookOpen size={24}/><strong>No subjects added yet</strong><span>Add the first subject using the form above.</span></div> : <div className="subject-record-list">{subjectRecords.map(record => { const allocation = getStaffAllocation(record); return <article className="subject-record" key={record.id}><div className="subject-record-main"><div className="management-avatar"><BookOpen size={17}/></div><div className="management-copy"><strong>{record.name}</strong><span>{record.className}</span></div><div className="subject-hours"><strong>{record.weeklyHours}/30</strong><span>periods / week</span></div></div><div className="allocation-area"><div className="allocation-label">STAFF PERIOD DISTRIBUTION</div>{record.faculty.map(staff => <div className="allocation-row" key={staff}><span>{staff}</span><div className="allocation-track"><i style={{width: (record.weeklyHours ? allocation[staff] / record.weeklyHours * 100 : 0) + "%"}} /></div><strong>{allocation[staff]} {allocation[staff] === 1 ? "period" : "periods"}</strong></div>)}<div className="allocation-total">Total allocated: <strong>{Object.values(allocation).reduce((sum, value) => sum + value, 0)} / {record.weeklyHours} periods</strong></div></div><div className="subject-record-actions"><button className="btn-soft" onClick={() => { setEditingSubjectId(record.id); setSubjectClass(record.className); setSubjectName(record.name); setSubjectStaff([...record.faculty]); setSubjectHours(String(record.weeklyHours)); window.scrollTo({top:0,behavior:"smooth"}); }}>Edit</button><button className="text-action" onClick={() => { if (window.confirm("Delete " + record.name + " for " + record.className + "?")) setSubjectRecords(current => current.filter(item => item.id !== record.id)); }}>Delete</button></div></article>; })}</div>}
+            {subjectLoading ? <div className="subject-empty"><strong>Loading subject records…</strong><span>Connecting to the academic database.</span></div> : subjectRecords.length === 0 ? <div className="subject-empty"><BookOpen size={24}/><strong>No subjects added yet</strong><span>Add the first subject using the form above.</span></div> : <div className="subject-record-list">{subjectRecords.map(record => { const allocation = getStaffAllocation(record); return <article className="subject-record" key={record.id}><div className="subject-record-main"><div className="management-avatar"><BookOpen size={17}/></div><div className="management-copy"><strong>{record.name}</strong><span>{record.className}</span></div><div className="subject-hours"><strong>{record.weeklyHours}/30</strong><span>periods / week</span></div></div><div className="allocation-area"><div className="allocation-label">STAFF PERIOD DISTRIBUTION</div>{record.faculty.map(staff => <div className="allocation-row" key={staff}><span>{staff}</span><div className="allocation-track"><i style={{width: (record.weeklyHours ? allocation[staff] / record.weeklyHours * 100 : 0) + "%"}} /></div><strong>{allocation[staff]} {allocation[staff] === 1 ? "period" : "periods"}</strong></div>)}<div className="allocation-total">Total allocated: <strong>{Object.values(allocation).reduce((sum, value) => sum + value, 0)} / {record.weeklyHours} periods</strong></div></div><div className="subject-record-actions"><button className="btn-soft" onClick={() => { setEditingSubjectId(record.id); setSubjectClass(record.className); setSubjectName(record.name); setSubjectStaff([...record.faculty]); setSubjectHours(String(record.weeklyHours)); window.scrollTo({top:0,behavior:"smooth"}); }}>Edit</button><button className="text-action" disabled={subjectSaving} onClick={() => void deleteSubjectRecord(record)}>Delete</button></div></article>; })}</div>}
             <div className="subject-rule-note"><AlertCircle size={15}/><span>Workload-aware distribution is an estimate based on other registered subject hours. The final timetable engine will validate actual period availability, prevent staff clashes across classes, and place each required period.</span></div>
           </section>}
           {active === "Faculty" && <section className="panel management-panel">
