@@ -1,0 +1,6 @@
+node_modules/
+dist/
+backend/target/
+data/*.db
+data/*.db-shm
+data/*.db-wal
