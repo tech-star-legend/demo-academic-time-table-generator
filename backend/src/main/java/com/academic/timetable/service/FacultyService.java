@@ -1,4 +1,3 @@
-
 package com.academic.timetable.service;
 
 import com.academic.timetable.entity.Faculty;
@@ -7,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 public class FacultyService {
@@ -24,18 +24,15 @@ public class FacultyService {
     public Faculty getFacultyById(Long id) {
         return facultyRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Faculty not found."));
+                        new NoSuchElementException("Faculty not found."));
     }
 
     @Transactional
     public Faculty addFaculty(Faculty faculty) {
+        validateFaculty(faculty);
 
-        String staffId = faculty.getStaffId();
-
-        if (facultyRepository.existsByStaffId(staffId)) {
-            throw new IllegalArgumentException(
-                    "This Staff ID already exists."
-            );
+        if (facultyRepository.existsByStaffId(faculty.getStaffId())) {
+            throw new IllegalStateException("This Staff ID already exists.");
         }
 
         return facultyRepository.save(faculty);
@@ -43,21 +40,19 @@ public class FacultyService {
 
     @Transactional
     public Faculty updateFaculty(Long id, Faculty updatedFaculty) {
+        validateFaculty(updatedFaculty);
 
         Faculty existingFaculty = getFacultyById(id);
-
         String newStaffId = updatedFaculty.getStaffId();
 
         if (facultyRepository.existsByStaffId(newStaffId)
                 && !existingFaculty.getStaffId().equals(newStaffId)) {
-            throw new IllegalArgumentException(
-                    "This Staff ID already exists."
-            );
+            throw new IllegalStateException("This Staff ID already exists.");
         }
 
         existingFaculty.setStaffId(newStaffId);
-        existingFaculty.setName(updatedFaculty.getName());
-        existingFaculty.setDesignation(updatedFaculty.getDesignation());
+        existingFaculty.setName(updatedFaculty.getName().trim());
+        existingFaculty.setDesignation(updatedFaculty.getDesignation().trim());
 
         return facultyRepository.save(existingFaculty);
     }
@@ -66,5 +61,34 @@ public class FacultyService {
     public void deleteFaculty(Long id) {
         Faculty faculty = getFacultyById(id);
         facultyRepository.delete(faculty);
+    }
+
+    private void validateFaculty(Faculty faculty) {
+        if (faculty == null) {
+            throw new IllegalArgumentException("Faculty details are required.");
+        }
+
+        if (faculty.getStaffId() == null || faculty.getStaffId().isBlank()) {
+            throw new IllegalArgumentException("Staff ID is required.");
+        }
+
+        if (faculty.getName() == null || faculty.getName().isBlank()) {
+            throw new IllegalArgumentException("Faculty name is required.");
+        }
+
+        if (faculty.getName().trim().length() > 100) {
+            throw new IllegalArgumentException(
+                    "Faculty name cannot exceed 100 characters.");
+        }
+
+        if (faculty.getDesignation() == null
+                || faculty.getDesignation().isBlank()) {
+            throw new IllegalArgumentException("Designation is required.");
+        }
+
+        if (faculty.getDesignation().trim().length() > 80) {
+            throw new IllegalArgumentException(
+                    "Designation cannot exceed 80 characters.");
+        }
     }
 }
