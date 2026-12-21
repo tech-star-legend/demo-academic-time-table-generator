@@ -10,7 +10,8 @@ This is the **development/demo repository**. The original academic project repos
 
 - Dashboard and weekly/daily timetable workspace.
 - Class directory with add, edit, delete, and spreadsheet import.
-- Faculty directory with add, edit, delete, and spreadsheet import.
+- Faculty directory with add, edit, delete, spreadsheet import, and automatically assigned unique IDs in the `BHC-STE-#####` format.
+- Automatic browser-local persistence for classes, faculty and IDs, designations, subjects, classrooms, availability, academic settings, and timetable edits. Changes are saved to the browser's local storage as they are made.
 - Faculty designations managed separately by the Administration screen.
 - Automatic faculty hierarchy: HOD, Associate Professor, Assistant Professor; existing order is preserved within a designation and new staff are appended.
 - Subject management with class selection, weekly workload validation, and an add-one-at-a-time staff dropdown workflow.
@@ -22,7 +23,7 @@ This is the **development/demo repository**. The original academic project repos
 
 ## Important prototype limitations
 
-The current frontend uses in-memory sample data. Changes are not yet saved to a database and may reset when the page is refreshed. Spreadsheet imports are processed in the browser.
+The frontend currently saves working data automatically in the browser's local storage, so it remains available after refreshes and browser restarts on the same browser profile. This is device/browser-specific storage, not a shared cloud database; data does not automatically synchronise between lab PCs and a personal laptop. Use the same browser profile and device to access the same local data. Clearing browser site data can remove it. Spreadsheet imports are processed in the browser.
 
 The availability screen currently supports day-level availability; period-level availability is a later enhancement. Academic settings are captured in the UI, but the sample timetable grid and sample generator are not yet driven by all configured values.
 
