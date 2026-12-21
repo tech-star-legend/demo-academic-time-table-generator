@@ -553,3 +553,7 @@ h1 span{color:var(--brand)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Actionable sidebar guide button */
+.help-card{width:100%;font:inherit;text-align:left;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+.help-card:hover{background:var(--brand-soft);border-color:rgba(180,35,50,.2);transform:translateY(-1px)}
