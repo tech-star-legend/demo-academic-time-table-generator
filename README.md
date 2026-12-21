@@ -21,13 +21,13 @@ This is the **development/demo repository**. The original academic project repos
 - Timetable slot editing, locking, sample conflict checks, repair preview, and revert controls.
 - Responsive layouts for the workspace screens.
 
-## Important prototype limitations
+## Operations workspace added\n\n- Date-specific faculty absence records with full-day, first-half, second-half and custom period selection. This is not a leave application or approval workflow.\n- Faculty substitution ranking with administrator-editable numeric ranks: Rank 1 is most senior; higher numbers are more junior and are considered first.\n- Laboratory-first substitution candidate evaluation, subject eligibility and configurable substitution workload limits.\n- Separate normal and substitution minimum lab staffing, multi-staff lab sessions, and a lab staffing register.\n- Draft-before-publish substitution records, date-specific operational records, workload summaries and internal audit history.\n- Operations workspace data persists in browser local storage. It is a frontend milestone, not yet a shared multi-user production service.\n\n## Important prototype limitations
 
 The frontend currently saves working data automatically in the browser's local storage, so it remains available after refreshes and browser restarts on the same browser profile. This is device/browser-specific storage, not a shared cloud database; data does not automatically synchronise between lab PCs and a personal laptop. Use the same browser profile and device to access the same local data. Clearing browser site data can remove it. Spreadsheet imports are processed in the browser.
 
-The availability screen currently supports day-level availability; period-level availability is a later enhancement. Academic settings are captured in the UI, but the sample timetable grid and sample generator are not yet driven by all configured values.
+The availability screen currently supports day-level availability; period-level availability and a complete date-specific faculty/class/room occupancy model are still required. Academic settings are captured in the UI, but the sample timetable grid and sample generator are not yet driven by all configured values. The new substitution workspace is an initial frontend implementation: candidate selection, ranking, lab staffing minimums and local audit records are present, but it is not yet a production-grade department-wide constraint solver. Lab session capacity and concurrent shared-lab resource validation still require integration with class strength and room inventory.
 
-The current timetable generation and repair demonstrations are prototype logic, not the final department-wide optimisation engine. Production scheduling will require the Java backend, MySQL persistence, and a constraint solver with hard-constraint validation and soft-preference optimisation.
+The current timetable generation and repair demonstrations are prototype logic, not the final department-wide optimisation engine. Production scheduling will require secure shared persistence, authenticated user roles, a complete conflict model, audit-safe transactions, and a constraint solver with hard-constraint validation and soft-preference optimisation. The Java backend remains preserved in this repository but is paused during the frontend-first phase.
 
 ## Planned technology
 
