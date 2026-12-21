@@ -1,5 +1,40 @@
 -- V1: Product foundation and Day Order calendar.
--- Existing operational faculty/class/subject tables are intentionally untouched.
+-- Transitional tables retained for the current faculty/class/subject API.
+-- They will be tenant-scoped and normalised in a later migration before SaaS rollout.
+CREATE TABLE academic_classes (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    class_name VARCHAR(180) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_academic_classes_name (class_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE faculties (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    staff_id VARCHAR(13) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    designation VARCHAR(80) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_faculties_staff_id (staff_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE academic_subjects (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    class_name VARCHAR(180) NOT NULL,
+    subject_name VARCHAR(120) NOT NULL,
+    weekly_hours INT NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT chk_subject_cycle_periods CHECK (weekly_hours BETWEEN 1 AND 30),
+    UNIQUE KEY uk_subject_class_name (class_name, subject_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE subject_faculty_assignments (
+    subject_id BIGINT NOT NULL,
+    faculty_name VARCHAR(100) NOT NULL,
+    assignment_order INT NOT NULL,
+    PRIMARY KEY (subject_id, assignment_order),
+    CONSTRAINT fk_subject_faculty_subject FOREIGN KEY (subject_id)
+        REFERENCES academic_subjects(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE institutions (
     id BIGINT NOT NULL AUTO_INCREMENT,
@@ -115,6 +150,7 @@ CREATE TABLE faculty_day_order_availability (
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
     notes VARCHAR(300) NULL,
     PRIMARY KEY (id),
+    CONSTRAINT fk_faculty_availability_faculty FOREIGN KEY (faculty_id) REFERENCES faculties(id),
     CONSTRAINT fk_faculty_availability_day_order FOREIGN KEY (day_order_id) REFERENCES day_orders(id),
     CONSTRAINT fk_faculty_availability_period FOREIGN KEY (period_definition_id, day_order_id)
         REFERENCES period_definitions(id, day_order_id),
