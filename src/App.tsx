@@ -325,14 +325,14 @@ function App() {
         <div className="brand"><div className="brand-mark"><CalendarDays size={20} /></div><div><div className="brand-name">Com SR<span>.</span></div><div className="brand-caption">SMART TIMETABLE</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="nav-stack" aria-label="Main navigation">
-          {primaryNav.map(({ label, icon: Icon }) => <button key={label} className={"nav-link " + (active === label ? "active" : "")} onClick={() => setActive(label)}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{label === "Timetable" && <span className="nav-count">01</span>}</button>)}
+          {primaryNav.map(({ label, icon: Icon }) => <button type="button" key={label} aria-current={active === label ? "page" : undefined} className={"nav-link " + (active === label ? "active" : "")} onClick={() => setActive(label)}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{label === "Timetable" && <span className="nav-count">01</span>}</button>)}
         </nav>
         <div className="workspace-label manage-label">CONFIGURATION</div>
         <nav className="nav-stack">
           <button className={"nav-link " + (active === "Availability" ? "active" : "")} onClick={() => setActive("Availability")}><Clock3 size={18} /><span>Availability</span></button>
-          <button className={"nav-link " + (active === "Settings" ? "active" : "")} onClick={() => setActive("Settings")}><Settings2 size={18} /><span>Academic settings</span></button>
-          <button className={"nav-link " + (active === "Administration" ? "active" : "")} onClick={() => setActive("Administration")}><ShieldCheck size={18} /><span>Administration</span></button>
-          <button className={"nav-link " + (active === "Seniority" ? "active" : "")} onClick={() => setActive("Seniority")}><Users size={18} /><span>Seniority policy</span></button>
+          <button type="button" aria-current={active === "Settings" ? "page" : undefined} className={"nav-link " + (active === "Settings" ? "active" : "")} onClick={() => setActive("Settings")}><Settings2 size={18} /><span>Academic settings</span></button>
+          <button type="button" aria-current={active === "Administration" ? "page" : undefined} className={"nav-link " + (active === "Administration" ? "active" : "")} onClick={() => setActive("Administration")}><ShieldCheck size={18} /><span>Administration</span></button>
+          <button type="button" aria-current={active === "Seniority" ? "page" : undefined} className={"nav-link " + (active === "Seniority" ? "active" : "")} onClick={() => setActive("Seniority")}><Users size={18} /><span>Seniority policy</span></button>
         </nav>
         <div className="sidebar-bottom"><button type="button" className="help-card" onClick={() => setNotice("Planner guide: choose a workspace section from the sidebar. Add classes, faculty and subjects first, then review the timetable. Absence and substitution records are maintained separately.")}><div className="help-icon"><CircleHelp size={17} /></div><div><strong>Need a hand?</strong><span>Open planner guide</span></div><ChevronRight size={15} /></button><div className="profile-row"><div className="avatar">AD</div><div className="profile-copy"><strong>Administrator</strong><span>Department workspace</span></div><MoreHorizontal size={18} className="muted-icon" /></div></div>
       </aside>
