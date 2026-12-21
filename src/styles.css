@@ -302,3 +302,254 @@ h1,h2,h3,p{margin-top:0}h1{font:800 27px Manrope,sans-serif;letter-spacing:-1.1p
 .ops-audit span{display:grid;place-items:center;width:21px;height:21px;flex:none;border-radius:7px;background:#f2f1fb;color:#7469c9;font-size:9px;font-weight:800}
 @media(max-width:900px){.ops-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-period-select>div:not(.ops-quick){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.ops-heading{flex-direction:column;padding:17px}.ops-panel{padding:16px}.ops-form-grid{grid-template-columns:1fr}.ops-period-select>div:not(.ops-quick){grid-template-columns:repeat(2,minmax(0,1fr))}.ops-proposal{align-items:stretch;flex-direction:column}.ops-proposal .ops-primary{width:100%}.ops-load-row{grid-template-columns:100px minmax(50px,1fr) 35px}.ops-metric-grid{gap:8px}.ops-metric-grid article{padding:12px}}
+
+
+/* Com SR product design system — visual refinement and live theme support */
+:root{
+  color-scheme:light;
+  --brand:#b42332;--brand-strong:#941b28;--brand-soft:#fff0f1;
+  --surface:#ffffff;--surface-raised:#ffffff;--surface-muted:#f7f8fa;
+  --canvas:#f4f5f7;--line:#e7e9ee;--line-strong:#d9dde5;
+  --ink:#20242d;--ink-soft:#4f5663;--muted:#858d9b;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.035);
+  --shadow-md:0 12px 32px rgba(16,24,40,.09);
+  --focus:0 0 0 3px rgba(180,35,50,.16);
+}
+html{scroll-behavior:smooth}
+body{background:var(--canvas);color:var(--ink);transition:background-color .22s ease,color .22s ease}
+button,input,select,textarea{font-family:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:0;box-shadow:var(--focus)}
+.app-shell{background:var(--canvas)}
+.sidebar{background:var(--surface);border-color:var(--line);box-shadow:4px 0 24px rgba(16,24,40,.025)}
+.brand-mark{background:var(--brand);box-shadow:0 6px 16px rgba(180,35,50,.2)}
+.brand-name span,.eyebrow,.text-action,.activity-link{color:var(--brand)}
+.nav-link{color:var(--muted);border-radius:10px;min-height:42px}
+.nav-link:hover{background:var(--surface-muted);color:var(--brand)}
+.nav-link.active{background:var(--brand-soft);color:var(--brand)}
+.nav-count{background:var(--brand-soft);color:var(--brand)}
+.help-card{background:var(--surface-muted);border-color:var(--line)}
+.help-icon{background:var(--brand-soft);color:var(--brand)}
+.profile-row{border-color:var(--line)}
+.main-area{background:var(--canvas)}
+.topbar{background:var(--surface);border-color:var(--line);backdrop-filter:saturate(150%) blur(12px)}
+.breadcrumb strong{color:var(--ink)}
+.academic-pill{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+.icon-button{width:36px;height:36px;border-radius:10px;transition:background .18s ease,color .18s ease,transform .18s ease}
+.icon-button:hover{background:var(--surface-muted);color:var(--brand);transform:translateY(-1px)}
+.theme-toggle{border:1px solid var(--line);color:var(--ink-soft)}
+.theme-toggle:hover{background:var(--brand-soft);border-color:rgba(180,35,50,.25);color:var(--brand)}
+.top-avatar{background:var(--brand-soft);color:var(--brand)}
+h1{color:var(--ink)}
+h1 span{color:var(--brand)}
+.welcome-row p,.panel-heading p{color:var(--muted)}
+.btn-primary{background:var(--brand);border-color:var(--brand);box-shadow:0 5px 14px rgba(180,35,50,.16)}
+.btn-primary:hover{background:var(--brand-strong);border-color:var(--brand-strong)}
+.btn-soft,.filter-button{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+.btn-soft:hover,.filter-button:hover{background:var(--surface-muted);border-color:var(--line-strong)}
+.notice-banner{background:var(--brand-soft);border-color:rgba(180,35,50,.17);color:var(--brand-strong)}
+.notice-banner button{color:var(--brand)}
+.stat-card,.panel,.ops-heading,.ops-panel,.ops-metric-grid article{background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-sm)}
+.stat-card,.panel,.ops-panel,.ops-heading{transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease}
+.stat-card:hover,.panel:hover,.ops-panel:hover{box-shadow:var(--shadow-md)}
+.stat-value,.panel-heading h2,.activity-heading h3,.generation-card h3{color:var(--ink)}
+.stat-top,.stat-foot,.panel-heading p{color:var(--muted)}
+.view-tabs{background:var(--surface-muted)}
+.view-tabs button.selected{color:var(--brand)}
+.schedule-cell{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.schedule-cell:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.timetable-grid .time-head,.timetable-grid .day-head{color:var(--muted)}
+.period-cell{border-color:var(--line)}
+.panel-footer,.activity-item,.management-row{border-color:var(--line)}
+.generation-art{background:linear-gradient(135deg,#fff1f2,#fff 58%,#f4f5f7)}
+.sparkle-bubble{color:var(--brand)}
+.search-field,.filter-toolbar select,.week-control select,.class-picker select,.day-order-toolbar select{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+.search-field input{color:var(--ink)}
+.management-row:hover{background:var(--surface-muted)}
+.management-avatar{background:var(--brand-soft);color:var(--brand)}
+.result-count{background:var(--brand-soft);color:var(--brand)}
+.subject-form,.subject-empty,.availability-day,.settings-days{background:var(--surface);border-color:var(--line)}
+.field-label,.field-label select,.field-label input,.subject-staff-row select,.admin-designation-editor select{color:var(--ink-soft)}
+.field-label select,.field-label input,.subject-staff-row select,.admin-designation-editor select,.field-label textarea{background:var(--surface);border-color:var(--line)}
+.day-order-table thead th{background:var(--surface-muted);border-color:var(--line);color:var(--ink-soft)}
+.day-order-table tbody th.class-name-cell{background:var(--surface-muted);border-color:var(--line);color:var(--ink)}
+.ops-heading h2,.ops-panel h3,.ops-table td strong,.ops-record-list h4,.ops-record-list article strong,.ops-register-row strong,.ops-metric-grid strong{color:var(--ink)}
+.ops-panel-title p,.ops-heading p,.ops-footnote,.ops-record-list article span,.ops-register-row small{color:var(--muted)}
+.ops-kicker{color:var(--brand)}
+.ops-live{background:#edf8f1;color:#28734d}
+.ops-table th{background:var(--surface-muted);color:var(--muted)}
+.ops-table td,.ops-record-list article,.ops-register-row,.ops-audit{border-color:var(--line);color:var(--ink-soft)}
+.ops-table input,.ops-form-grid input,.ops-form-grid select{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.ops-period-select{background:var(--surface-muted);border-color:var(--line)}
+.ops-period-select label,.ops-quick button{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+.ops-primary{background:var(--brand)}
+.ops-primary:hover{background:var(--brand-strong)}
+.ops-proposal{background:#f0f8f3;border-color:#d5eadc}
+.ops-metric-grid article{background:var(--surface)}
+.ops-load-row>div{background:var(--surface-muted)}
+.ops-load-row i{background:var(--brand)}
+.ops-audit span{background:var(--brand-soft);color:var(--brand)}
+.modal-backdrop,.faculty-modal-backdrop{backdrop-filter:blur(7px)}
+.editor-modal,.faculty-modal{background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-md)}
+.modal-heading h2,.faculty-modal-heading h2{color:var(--ink)}
+.modal-heading p,.faculty-modal-heading p{color:var(--muted)}
+.modal-close{background:var(--surface);border-color:var(--line);color:var(--ink-soft)}
+.field-label select:focus,.faculty-modal-field input:focus,.faculty-modal-field select:focus{border-color:var(--brand);box-shadow:var(--focus)}
+.page-footer{color:var(--muted)}
+.btn-danger-soft{background:#fff6f6;border-color:#f0d4d7;color:#a72a38}
+
+/* Dark appearance — applied on the root element without remounting the app */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --brand:#f07883;--brand-strong:#ff8c96;--brand-soft:#382329;
+  --surface:#171b23;--surface-raised:#1d232d;--surface-muted:#202631;
+  --canvas:#10141b;--line:#2b333f;--line-strong:#3a4553;
+  --ink:#edf0f5;--ink-soft:#c2c9d4;--muted:#8994a3;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.16),0 5px 18px rgba(0,0,0,.12);
+  --shadow-md:0 16px 38px rgba(0,0,0,.28);
+  --focus:0 0 0 3px rgba(240,120,131,.2);
+}
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell,
+:root[data-theme="dark"] .main-area{background:var(--canvas);color:var(--ink)}
+:root[data-theme="dark"] .sidebar,
+:root[data-theme="dark"] .topbar,
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .panel,
+:root[data-theme="dark"] .ops-heading,
+:root[data-theme="dark"] .ops-panel,
+:root[data-theme="dark"] .ops-metric-grid article,
+:root[data-theme="dark"] .editor-modal,
+:root[data-theme="dark"] .faculty-modal{background:var(--surface);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .brand-name,
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] .panel-heading h2,
+:root[data-theme="dark"] .activity-heading h3,
+:root[data-theme="dark"] .generation-card h3,
+:root[data-theme="dark"] .ops-heading h2,
+:root[data-theme="dark"] .ops-panel h3,
+:root[data-theme="dark"] .ops-table td strong,
+:root[data-theme="dark"] .ops-record-list h4,
+:root[data-theme="dark"] .ops-record-list article strong,
+:root[data-theme="dark"] .ops-register-row strong,
+:root[data-theme="dark"] .ops-metric-grid strong,
+:root[data-theme="dark"] .modal-heading h2,
+:root[data-theme="dark"] .faculty-modal-heading h2{color:var(--ink)}
+:root[data-theme="dark"] .brand-caption,
+:root[data-theme="dark"] .workspace-label,
+:root[data-theme="dark"] .breadcrumb,
+:root[data-theme="dark"] .welcome-row p,
+:root[data-theme="dark"] .panel-heading p,
+:root[data-theme="dark"] .stat-top,
+:root[data-theme="dark"] .stat-foot,
+:root[data-theme="dark"] .ops-heading p,
+:root[data-theme="dark"] .ops-panel-title p,
+:root[data-theme="dark"] .ops-footnote,
+:root[data-theme="dark"] .ops-record-list article span,
+:root[data-theme="dark"] .ops-register-row small,
+:root[data-theme="dark"] .modal-heading p,
+:root[data-theme="dark"] .faculty-modal-heading p,
+:root[data-theme="dark"] .page-footer{color:var(--muted)}
+:root[data-theme="dark"] .nav-link{color:var(--muted)}
+:root[data-theme="dark"] .nav-link:hover,
+:root[data-theme="dark"] .nav-link.active{background:var(--brand-soft);color:var(--brand)}
+:root[data-theme="dark"] .help-card,
+:root[data-theme="dark"] .academic-pill,
+:root[data-theme="dark"] .btn-soft,
+:root[data-theme="dark"] .filter-button,
+:root[data-theme="dark"] .search-field,
+:root[data-theme="dark"] .filter-toolbar select,
+:root[data-theme="dark"] .week-control select,
+:root[data-theme="dark"] .class-picker select,
+:root[data-theme="dark"] .day-order-toolbar select,
+:root[data-theme="dark"] .field-label select,
+:root[data-theme="dark"] .field-label input,
+:root[data-theme="dark"] .subject-staff-row select,
+:root[data-theme="dark"] .admin-designation-editor select,
+:root[data-theme="dark"] .ops-table input,
+:root[data-theme="dark"] .ops-form-grid input,
+:root[data-theme="dark"] .ops-form-grid select,
+:root[data-theme="dark"] .faculty-modal-field input,
+:root[data-theme="dark"] .faculty-modal-field select,
+:root[data-theme="dark"] .modal-close{background:var(--surface-muted);border-color:var(--line);color:var(--ink-soft)}
+:root[data-theme="dark"] .search-field input{color:var(--ink)}
+:root[data-theme="dark"] .management-row:hover,
+:root[data-theme="dark"] .view-tabs,
+:root[data-theme="dark"] .day-order-table thead th,
+:root[data-theme="dark"] .day-order-table tbody th.class-name-cell,
+:root[data-theme="dark"] .ops-table th,
+:root[data-theme="dark"] .ops-period-select{background:var(--surface-muted);border-color:var(--line);color:var(--ink-soft)}
+:root[data-theme="dark"] .subject-form,
+:root[data-theme="dark"] .subject-empty,
+:root[data-theme="dark"] .availability-day,
+:root[data-theme="dark"] .settings-days,
+:root[data-theme="dark"] .ops-period-select label,
+:root[data-theme="dark"] .ops-quick button{background:var(--surface-muted);border-color:var(--line);color:var(--ink-soft)}
+:root[data-theme="dark"] .ops-table td,
+:root[data-theme="dark"] .ops-record-list article,
+:root[data-theme="dark"] .ops-register-row,
+:root[data-theme="dark"] .ops-audit,
+:root[data-theme="dark"] .management-row,
+:root[data-theme="dark"] .activity-item,
+:root[data-theme="dark"] .panel-footer,
+:root[data-theme="dark"] .profile-row{border-color:var(--line)}
+:root[data-theme="dark"] .stat-value,
+:root[data-theme="dark"] .period-cell strong,
+:root[data-theme="dark"] .schedule-cell strong,
+:root[data-theme="dark"] .management-copy strong,
+:root[data-theme="dark"] .management-copy span,
+:root[data-theme="dark"] .ops-table td,
+:root[data-theme="dark"] .ops-load-row>span,
+:root[data-theme="dark"] .ops-load-row>strong{color:var(--ink-soft)}
+:root[data-theme="dark"] .schedule-cell.violet{background:#29243b;border-color:#40365e}
+:root[data-theme="dark"] .schedule-cell.blue{background:#1e2d40;border-color:#2e4661}
+:root[data-theme="dark"] .schedule-cell.green{background:#1d332c;border-color:#2b4b3e}
+:root[data-theme="dark"] .schedule-cell.amber{background:#382d20;border-color:#57432c}
+:root[data-theme="dark"] .generation-art{background:linear-gradient(135deg,#30232b,#202631 65%,#1b2938)}
+:root[data-theme="dark"] .sparkle-bubble{background:#30303d;color:var(--brand)}
+:root[data-theme="dark"] .orbit{border-color:#554052}
+:root[data-theme="dark"] .ops-live{background:#1b3328;color:#85d2a7}
+:root[data-theme="dark"] .ops-tag{background:#30283e;color:#c4b5fd}
+:root[data-theme="dark"] .ops-tag.junior{background:#3a2d20;color:#f0bf80}
+:root[data-theme="dark"] .ops-proposal{background:#1c3027;border-color:#315541}
+:root[data-theme="dark"] .ops-proposal p,
+:root[data-theme="dark"] .ops-proposal small{color:#a5c7b2}
+:root[data-theme="dark"] .ops-load-row>div{background:#303946}
+:root[data-theme="dark"] .ops-audit span{background:var(--brand-soft);color:var(--brand)}
+:root[data-theme="dark"] .notice-banner{background:#382329;border-color:#60333c;color:#ffabb2}
+:root[data-theme="dark"] .notice-banner button{color:#ffabb2}
+:root[data-theme="dark"] .repair-list{background:#1c3027;border-color:#315541}
+:root[data-theme="dark"] .repair-row{border-color:#315541}
+:root[data-theme="dark"] .repair-row strong,
+:root[data-theme="dark"] .repair-row span{color:#c2d8ca}
+:root[data-theme="dark"] .preview-note{background:#2b293b;color:#c4baf5}
+:root[data-theme="dark"] .locked-message{background:#3a2d20;color:#f0bf80}
+:root[data-theme="dark"] .comparison-grid>div:not(.comparison-arrow){background:var(--surface-muted);border-color:var(--line)}
+:root[data-theme="dark"] .comparison-grid strong{color:var(--ink)}
+:root[data-theme="dark"] .comparison-grid span:not(.comparison-label),
+:root[data-theme="dark"] .comparison-grid small{color:var(--muted)}
+:root[data-theme="dark"] .proposed-assignment{background:#2b293b;border-color:#45405f!important}
+:root[data-theme="dark"] .faculty-modal-note{background:var(--surface-muted);color:var(--muted)}
+:root[data-theme="dark"] .btn-danger-soft{background:#3a2429;border-color:#61333b;color:#ff9ca6}
+:root[data-theme="dark"] .btn-danger-soft:hover:not(:disabled){background:#48282f}
+:root[data-theme="dark"] .modal-backdrop,
+:root[data-theme="dark"] .faculty-modal-backdrop{background:rgba(0,0,0,.68)}
+:root[data-theme="dark"] .day-order-table td{color:var(--ink-soft)}
+:root[data-theme="dark"] .filtered-slot{background:var(--surface-muted);border-color:var(--line);color:var(--muted)}
+:root[data-theme="dark"] .import-summary{background:#1c3027;color:#9bd4b1}
+:root[data-theme="dark"] .btn-soft:hover{background:#2a313d}
+:root[data-theme="dark"] .view-tabs button.selected{background:#34303e;color:#ff9ca6;box-shadow:0 1px 4px #0005}
+:root[data-theme="dark"] .schedule-cell span,
+:root[data-theme="dark"] .schedule-cell small,
+:root[data-theme="dark"] .period-cell span{color:#a3adba}
+
+/* Motion is restrained, consistent and disabled for users who request reduced motion */
+@media(prefers-reduced-motion:no-preference){
+  .page-content{animation:pageEnter .28s ease both}
+  .stat-card,.panel,.ops-panel,.ops-heading{animation:surfaceEnter .32s ease both}
+  .nav-link,.btn-primary,.btn-soft,.ops-primary,.schedule-cell{transition:all .18s cubic-bezier(.2,.7,.2,1)}
+  @keyframes pageEnter{from{opacity:.78;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes surfaceEnter{from{opacity:.85;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
