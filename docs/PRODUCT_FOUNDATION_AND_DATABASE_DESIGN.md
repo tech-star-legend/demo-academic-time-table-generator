@@ -1,11 +1,11 @@
 # Com SR Infotech — Smart Academic Timetable Planning System
-## Product Foundation and Database Design (Draft 0.1)
+## Product Foundation and Database Design (Draft 0.2)
 
 **Product owner:** Com SR Infotech  
 **Initial release:** One institution, one department  
 **Long-term direction:** Cloud-based subscription platform for multiple institutions
 
-This document defines the product foundation. It is intentionally a design draft; database migrations and application code should not be created until the scheduling-period rule in the Open Decisions section is confirmed.
+This document defines the product foundation and the confirmed Day Order scheduling model. It is a logical design for review; database migrations and application changes should follow only after the schema is approved.
 
 ## 1. Product direction
 
@@ -38,16 +38,58 @@ The first release covers:
 4. Subject catalogue and class-wise subject offerings.
 5. Faculty allocation to subject offerings.
 6. Classrooms and classroom attributes.
-7. Faculty availability and academic working-period configuration.
-8. Draft timetable generation, review and authorised manual adjustments.
-9. Hard-constraint validation: no class, faculty or room double-booking; respect availability and weekly subject requirements.
-10. Timetable versions, approval state, and PDF/Excel export.
+7. Faculty availability and Day Order/period configuration.
+8. Calendar management, including working days and holidays.
+9. Draft timetable generation, review and authorised manual adjustments.
+10. Hard-constraint validation: no class, faculty or room double-booking; respect availability and required periods per complete six-Day-Order cycle.
+11. Timetable versions, approval state, and PDF/Excel export.
 
 Faculty substitution, payroll, attendance, student information management, fees, and unrelated college ERP features are outside this product's current scope.
 
-## 4. Database design
+## 4. Confirmed scheduling model
 
-Use InnoDB, utf8mb4, foreign keys, unique constraints, and indexes for foreign-key and frequently filtered columns. Store timestamps consistently in UTC; display them in the institution's configured timezone.
+### 4.1 Day Order cycle
+
+The institution follows a repeating sequence of **Day Order 1, Day Order 2, Day Order 3, Day Order 4, Day Order 5, and Day Order 6**. This sequence is independent of weekday names and calendar weeks.
+
+- Every working academic day receives the next Day Order in sequence.
+- After Day Order 6, the next working day receives Day Order 1.
+- A holiday does not consume or advance a Day Order.
+- The next working day after one or more holidays resumes with the next pending Day Order.
+- Saturday is not inherently a working day or a holiday. Its status is set on the academic calendar like any other date.
+- The calendar must not assume that all Saturdays are holidays or that all Saturdays are working days.
+- The weekday name (Monday, Tuesday, etc.) is descriptive calendar information only. It does not determine the Day Order.
+
+**Example:** If Friday is Day Order 5 and Saturday is marked as a holiday, Monday is Day Order 6. If Saturday, Sunday and Monday are holidays, Tuesday is still Day Order 6. The sequence advances only when a working day occurs.
+
+The six Day Orders are reusable timetable templates. The calendar maps actual dates to those templates. A holiday date has no Day Order assignment. The system should preserve date-to-Day-Order assignments once academic dates have been published/used, and record authorised corrections in the audit log.
+
+### 4.2 Teaching periods in each Day Order
+
+The initial configuration contains five teaching periods for each of the six Day Orders, for **30 teaching periods in one complete six-Day-Order cycle**. This is not a weekly-period definition.
+
+| Sequence | Label | Start | End | Type |
+|---:|---|---|---|---|
+| 1 | H1 | 01:30 PM | 02:25 PM | Teaching |
+| 2 | H2 | 02:25 PM | 03:20 PM | Teaching |
+| 3 | H3 | 03:20 PM | 04:15 PM | Teaching |
+| — | Break | 04:15 PM | 04:30 PM | Non-teaching interval |
+| 4 | H4 | 04:30 PM | 05:20 PM | Teaching |
+| 5 | H5 | 05:20 PM | 06:10 PM | Teaching |
+
+The break is not a teaching period, must not receive timetable assignments, and must not appear as a timetable cell. The initial times are configuration data, not hardcoded constants. The data model should permit different period times or non-teaching intervals for different Day Orders if the institution later requires that flexibility.
+
+### 4.3 Workload and availability meaning
+
+- A class's subject requirement is measured in periods per complete six-Day-Order cycle, not periods per Monday–Sunday week.
+- The initial class capacity is five teaching periods × six Day Orders = 30 teaching slots per complete cycle.
+- Subject hours/periods are total class requirements. Assigning multiple faculty members to one subject offering does not multiply the required period count.
+- Recurring faculty availability is expressed against Day Order and teaching period, not weekday name.
+- Date-specific exceptions may be recorded separately if a future requirement needs them; they must not alter the reusable Day Order template.
+
+## 5. Database design
+
+Use InnoDB, utf8mb4, foreign keys, unique constraints, and indexes for foreign-key and frequently filtered columns. Store timestamps consistently in UTC; display them in the institution's configured timezone. Store academic calendar dates as local institution dates.
 
 ### Core tables
 
@@ -63,29 +105,39 @@ Use InnoDB, utf8mb4, foreign keys, unique constraints, and indexes for foreign-k
 | classes | Class, programme, semester and section | Belongs to a department and academic year |
 | faculty | Staff profile and designation | Belongs to a department |
 | subjects | Reusable subject catalogue | Belongs to a department |
-| class_subjects | Subject offering for a particular class and academic year | Joins class and subject; stores weekly hours |
+| class_subjects | Subject offering for a particular class and academic year | Joins class and subject; stores required periods per Day Order cycle |
 | subject_faculty | Faculty assigned to an offering | Joins class_subjects and faculty |
 | classrooms | Rooms, capacity and room type | Belongs to an institution |
-| academic_periods | Day/period sequence and start/end times | Belongs to an institution's timetable configuration |
-| faculty_availability | Faculty availability by day and period | References faculty and academic periods |
-| timetables | Draft/published timetable version and status | Belongs to an academic year/department |
-| timetable_entries | One scheduled class-period assignment | References timetable, class offering, faculty, room and period |
+| timetable_configs | Versioned/configurable scheduling calendar and cycle settings | Belongs to an institution and optionally department |
+| day_orders | The six reusable Day Order definitions (1–6) | Belongs to a timetable configuration |
+| period_definitions | Teaching periods and non-teaching intervals for a Day Order | Belongs to a day_order; stores sequence, label, start/end and teaching flag |
+| calendar_days | Actual local dates, holiday/working status and assigned Day Order | Belongs to a timetable configuration; Day Order is null for holidays |
+| faculty_availability | Recurring faculty availability by Day Order and teaching period | References faculty and period_definitions |
+| timetables | Draft/published timetable version and status | Belongs to an academic year/department/configuration |
+| timetable_entries | One scheduled class-period assignment | References timetable, class offering, faculty, room and a teaching period |
 | audit_log | Important administrative changes | Records actor, action, entity and timestamp |
 
 ### Important relationships and constraints
 
 - institutions → departments is one-to-many.
 - departments → classes and faculty is one-to-many.
-- subjects are reusable catalogue records; class_subjects records the actual class-specific offering and its required weekly hours.
+- subjects are reusable catalogue records; class_subjects records the actual class-specific offering and its required periods per complete Day Order cycle.
 - class_subjects ↔ faculty is many-to-many through subject_faculty.
-- A subject offering's weekly hours are the total required periods for that class, not multiplied by the number of assigned faculty.
-- A timetable entry represents one class in one configured period, with one subject offering, one assigned faculty member and one room. If team-teaching in a single period is later required, model it explicitly rather than duplicating the class-period entry.
+- A subject offering's required periods are the total required class periods per cycle, not multiplied by the number of assigned faculty.
+- Each timetable configuration defines the Day Order cycle and its calendar. The initial configuration has six Day Orders.
+- Each Day Order owns its ordered period definitions. The initial configuration has five teaching periods and one non-teaching break interval per Day Order.
+- calendar_days records the institution's actual date-by-date calendar. A working date references exactly one Day Order; a holiday has no Day Order. Enforce unique (timetable_config, calendar_date).
+- Day Order progression must be assigned transactionally: the next working date receives the next order after the previous working date, wrapping from 6 to 1. Holiday dates do not advance the sequence. If a date is edited or backfilled, recalculate affected future mappings carefully and preserve an audit trail.
+- Do not derive a date's Day Order from its weekday, ISO week number, or a simple Monday-to-Saturday formula.
+- A timetable entry represents one class in one teaching period, with one subject offering, one assigned faculty member and one room. Non-teaching intervals cannot receive timetable entries. If team-teaching in a single period is later required, model it explicitly rather than duplicating the class-period entry.
 - Prevent duplicate class-period entries within a timetable. Validate faculty-period and room-period collisions in the service layer and, where practical, with supporting database constraints.
+- Faculty availability references the recurring Day Order/period combination. It does not use Monday, Tuesday, etc. as the recurring key.
+- A class's total scheduled teaching periods across all six Day Orders must match its configured subject requirements and fit within its available teaching slots.
 - Use soft deactivation (active/archived_at) for important master records referenced by historical timetables. Do not physically delete records that are needed for history.
 - Every tenant-owned record must be scoped to its institution, directly or through a validated parent relationship. The API must derive institution access from the authenticated user, not trust an arbitrary institution ID supplied by the browser.
 - For the first release, create one institution and one department through setup/configuration. Do not build self-service tenant registration yet.
 
-## 5. Faculty identifier
+## 6. Faculty identifier
 
 Generate faculty IDs in the backend, not in the browser.
 
@@ -96,7 +148,7 @@ Generate faculty IDs in the backend, not in the browser.
 - Do not rely on the display name as an identifier.
 - The prefix should be configurable in product settings in a later release; the initial default can remain BHC-STE.
 
-## 6. Timetable versioning and manual overrides
+## 7. Timetable versioning and manual overrides
 
 A timetable should have a lifecycle such as DRAFT, UNDER_REVIEW, APPROVED, and ARCHIVED.
 
@@ -106,8 +158,9 @@ A timetable should have a lifecycle such as DRAFT, UNDER_REVIEW, APPROVED, and A
 - Repairs should preserve locked and unaffected assignments where possible.
 - If no valid repair exists, report the conflict; never silently save an invalid timetable.
 - Keep previous versions and record who made important changes.
+- A timetable template is organised by Day Order and teaching period. The calendar translates actual dates into the appropriate Day Order when displaying a date-specific schedule.
 
-## 7. Security and operational requirements
+## 8. Security and operational requirements
 
 - Passwords must be securely hashed by the backend; never store plaintext passwords.
 - Enforce role-based access on the server.
@@ -118,27 +171,16 @@ A timetable should have a lifecycle such as DRAFT, UNDER_REVIEW, APPROVED, and A
 - Use Flyway migrations so every environment can be brought to the same schema version.
 - Do not expose database ports publicly.
 
-## 8. Development sequence
+## 9. Development sequence
 
-1. Confirm academic timetable periods and weekly workload rules.
-2. Review and approve the logical schema.
-3. Add MySQL configuration and Flyway baseline migrations.
-4. Implement institution/department setup and health checks.
-5. Implement faculty, class and subject APIs with validation and tests.
-6. Connect the React screens to APIs and remove browser storage as the source of truth for business data.
-7. Add rooms, availability and timetable versioning.
-8. Implement and test the scheduling engine.
-9. Add exports, deployment, backups and operational monitoring.
-
-## 9. Open decision — weekly periods
-
-The existing requirements contain a conflict that must be resolved before timetable tables, period definitions, or scheduling rules are finalised:
-
-- The described weekly grid has five days (Monday–Friday) and five teaching periods per day: 25 periods per week.
-- The class workload requirement says 30 periods per week.
-- The break between the third and fourth periods is not displayed as a teaching period.
-
-Please confirm whether the real timetable is 25 or 30 teaching periods per week, and whether there are six teaching periods on any/all days. The database should store configurable periods rather than hardcode five, but the default configuration and validation rules depend on this answer.
+1. Review and approve the Day Order/calendar model and logical schema.
+2. Add MySQL configuration and Flyway baseline migrations.
+3. Implement institution/department setup, timetable configuration, Day Orders, period definitions, calendar-day mapping and health checks.
+4. Implement faculty, class and subject APIs with validation and tests; represent subject requirements per complete Day Order cycle.
+5. Connect the React screens to APIs and remove browser storage as the source of truth for business data.
+6. Add rooms, Day Order-based availability and timetable versioning.
+7. Implement and test the scheduling engine against Day Order templates and holiday-aware calendar mapping.
+8. Add exports, deployment, backups and operational monitoring.
 
 ## 10. Current repository note
 
