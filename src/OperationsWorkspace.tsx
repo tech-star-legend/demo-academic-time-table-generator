@@ -59,7 +59,7 @@ export default function OperationsWorkspace({ active, facultyMembers, onNotice }
     onNotice("Date-specific absence recorded. No leave request or approval workflow is created in this software.");
   };
   const generateCandidates = () => {
-    const absence = store.absences.find(a => a.date === date && a.faculty === absentFaculty && a.periods.includes(periodFilter));
+    const absence = store.absences.find(a => a.date === date && a.dayOrder === dayOrder && a.faculty === absentFaculty && a.periods.includes(periodFilter));
     if (!absence) { onNotice("Record the selected faculty absence for this date and period first."); return; }
     const labCandidates = store.labs.filter(l => l.dayOrder === dayOrder && l.period === periodFilter && l.staff.includes(absentFaculty) === false && l.staff.length > l.substitutionMinimum)
       .flatMap(l => l.staff.filter(n => n !== absentFaculty).map(name => ({ name, lab: l })))
