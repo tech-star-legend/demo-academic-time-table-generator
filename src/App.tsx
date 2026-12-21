@@ -222,7 +222,7 @@ function App() {
     const norm = (value: string) => value.trim().toLocaleLowerCase();
     const colliding = otherClassSlots.filter(slot =>
       norm(slot.day) === norm(editing.day) && Number(slot.index) === Number(editing.index) &&
-      (norm(slot.item.faculty) === norm(draft.faculty) || norm(slot.item.room) === norm(draft.room))
+      (norm(slot.item.faculty) === norm(draft.faculty) || (norm(slot.item.room) === norm(draft.room) && !norm(draft.room).includes("lab")))
     );
     for (const conflict of colliding) {
       if (conflict.item.locked) {
@@ -238,7 +238,7 @@ function App() {
             slot.day === day && slot.index === index
           );
           const primary = schedule[day][index];
-          const overlapsPrimary = primary.faculty === conflict.item.faculty || primary.room === conflict.item.room;
+          const overlapsPrimary = primary.faculty === conflict.item.faculty || (primary.room === conflict.item.room && !primary.room.toLowerCase().includes("lab"));
           if (!occupiedByOther && !overlapsPrimary) {
             destination = { day, index };
             break;
@@ -293,7 +293,7 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark"><CalendarDays size={20} /></div><div><div className="brand-name">schedulr<span>.</span></div><div className="brand-caption">ACADEMIC PLANNER</div></div></div>
+        <div className="brand"><div className="brand-mark"><CalendarDays size={20} /></div><div><div className="brand-name">Com SR<span>.</span></div><div className="brand-caption">SMART TIMETABLE</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="nav-stack" aria-label="Main navigation">
           {primaryNav.map(({ label, icon: Icon }) => <button key={label} className={"nav-link " + (active === label ? "active" : "")} onClick={() => setActive(label)}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{label === "Timetable" && <span className="nav-count">01</span>}</button>)}
@@ -385,7 +385,7 @@ function App() {
               <article className="panel activity-card"><div className="activity-heading"><div><div className="section-kicker">QUICK GUIDE</div><h3>Slot management</h3></div><div className="activity-icon purple"><Pencil size={15} /></div></div><div className="guide-row"><Pencil size={14} /><span>Click a timetable slot to edit its subject, faculty or room.</span></div><div className="guide-row"><LockKeyhole size={14} /><span>Lock approved assignments to protect them from future changes.</span></div><div className="guide-row"><RotateCcw size={14} /><span>Restore an edited slot to its original sample value.</span></div><div className="guide-row"><ShieldCheck size={14} /><span>Cross-class conflict checking monitors a second sample class and proposes a safe open period for affected assignments.</span></div><div className="demo-disclaimer"><AlertCircle size={14} /> Prototype repair logic uses sample data; full department-wide solver comes later.</div></article>
             </aside>
           </section>}
-          <footer className="page-footer"><span>Schedulr <span className="footer-dot">·</span> Academic Timetable Planning System</span><span>DEMO ENVIRONMENT <span className="footer-dot">·</span> Version 0.2.0</span></footer>
+          <footer className="page-footer"><span>Com SR Infotech <span className="footer-dot">·</span> Smart Academic Timetable Planning System</span><span>DEMO ENVIRONMENT <span className="footer-dot">·</span> Version 0.2.0</span></footer>
         </div>
       </main>
 
