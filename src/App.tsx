@@ -6,7 +6,7 @@ import {
   CircleHelp, Clock3, DoorOpen, Download, GraduationCap, LayoutDashboard,
   Search, Settings2, ShieldCheck, Sparkles, Users,
   WandSparkles, LockKeyhole, MoreHorizontal, Pencil, RotateCcw, X,
-  Check, AlertCircle, Upload
+  Check, AlertCircle, Upload, Sun, Moon
 } from "lucide-react";
 
 type NavItem = { label: string; icon: typeof LayoutDashboard };
@@ -115,6 +115,17 @@ function usePersistentState<T>(key: string, initialValue: T | (() => T)) {
 
 function App() {
   const [active, setActive] = useState("Overview");
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      const saved = window.localStorage.getItem("comsr.theme");
+      if (saved === "light" || saved === "dark") return saved;
+    } catch { /* Use the system preference when storage is unavailable. */ }
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem("comsr.theme", theme); } catch { /* Theme still works for this session. */ }
+  }, [theme]);
   const [classes, setClasses] = usePersistentState("schedulr.classes.v1", ["Computer Science · Semester V · Section A", "Information Technology · Semester V · Section A", "Computer Science · Semester III · Section A", "Computer Science · Semester III · Section B", "Information Technology · Semester III · Section A", "Computer Applications · Semester V · Section A", "Computer Science · Semester I · Section A", "Information Technology · Semester I · Section A"]);
   const [facultyMembers, setFacultyMembers] = usePersistentState<string[]>("schedulr.faculty.v1", initialFacultyMembers);
   const [facultyIds, setFacultyIds] = usePersistentState<Record<string, string>>("schedulr.facultyIds.v1", () => Object.fromEntries(initialFacultyMembers.map((name, index) => [name, "BHC-STE-" + String(index + 1).padStart(5, "0")])));
@@ -309,7 +320,7 @@ function App() {
       </aside>
 
       <main className="main-area">
-        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div><div className="top-actions"><div className="academic-pill"><span className="status-dot" /> Academic year 2026–27 <ChevronDown size={14} /></div><button className="icon-button" aria-label="Notifications"><Bell size={18} /><i /></button><div className="top-avatar">AD</div></div></header>
+        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div><div className="top-actions"><div className="academic-pill"><span className="status-dot" /> Academic year 2026–27 <ChevronDown size={14} /></div><button className="icon-button theme-toggle" type="button" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(current => current === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button><button className="icon-button" type="button" aria-label="Notifications" title="Notifications" onClick={() => setNotice("You are all caught up. There are no new notifications.")}><Bell size={18} /><i /></button><div className="top-avatar" title="Administrator account">AD</div></div></header>
         <div className="page-content">
           <section className="welcome-row">
             <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>{active === "Timetable" ? "Timetable workspace" : active === "Subjects" ? "Manage class subjects" : "Good afternoon, Admin"}<span>.</span></h1><p>{active === "Timetable" ? "Review assignments, filter the schedule and edit individual slots." : active === "Subjects" ? "Set weekly subject hours and distribute teaching periods across assigned staff." : "Here’s what’s happening with your academic schedule today."}</p></div>
