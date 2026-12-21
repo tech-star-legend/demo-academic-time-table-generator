@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
+import OperationsWorkspace from "./OperationsWorkspace";
 import {
   Bell, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Clock3, DoorOpen, Download, GraduationCap, LayoutDashboard,
@@ -23,6 +24,10 @@ const primaryNav: NavItem[] = [
   { label: "Faculty", icon: Users },
   { label: "Subjects", icon: BookOpen },
   { label: "Classrooms", icon: DoorOpen },
+  { label: "Absence", icon: CalendarDays },
+  { label: "Substitution", icon: WandSparkles },
+  { label: "Laboratories", icon: DoorOpen },
+  { label: "Analytics", icon: ShieldCheck },
 ];
 
 const periods = [
@@ -298,6 +303,7 @@ function App() {
           <button className={"nav-link " + (active === "Availability" ? "active" : "")} onClick={() => setActive("Availability")}><Clock3 size={18} /><span>Availability</span></button>
           <button className={"nav-link " + (active === "Settings" ? "active" : "")} onClick={() => setActive("Settings")}><Settings2 size={18} /><span>Academic settings</span></button>
           <button className={"nav-link " + (active === "Administration" ? "active" : "")} onClick={() => setActive("Administration")}><ShieldCheck size={18} /><span>Administration</span></button>
+          <button className={"nav-link " + (active === "Seniority" ? "active" : "")} onClick={() => setActive("Seniority")}><Users size={18} /><span>Seniority policy</span></button>
         </nav>
         <div className="sidebar-bottom"><div className="help-card"><div className="help-icon"><CircleHelp size={17} /></div><div><strong>Need a hand?</strong><span>View planner guide</span></div><ChevronRight size={15} /></div><div className="profile-row"><div className="avatar">AD</div><div className="profile-copy"><strong>Administrator</strong><span>Department workspace</span></div><MoreHorizontal size={18} className="muted-icon" /></div></div>
       </aside>
@@ -359,6 +365,7 @@ function App() {
             <div className="hierarchy-note"><AlertCircle size={16}/><span>These settings are currently frontend session settings. The live timetable layout remains based on the configured sample periods until the scheduling engine is connected.</span></div>
             <button className="btn-primary" onClick={()=>setNotice("Academic settings updated for "+academicYear+".")}>Save academic settings</button>
           </section>}
+          {["Absence", "Substitution", "Laboratories", "Analytics", "Seniority"].includes(active) && <OperationsWorkspace active={active} facultyMembers={facultyMembers} onNotice={setNotice} />}
           {(active === "Overview" || active === "Timetable") && <section className="content-grid">
             <article className="panel timetable-panel">
               <div className="panel-heading"><div><div className="section-kicker">SCHEDULE WORKSPACE</div><h2>Class timetable</h2><label className="class-picker"><span>Selected class</span><select value={selectedClass} onChange={event => setSelectedClass(event.target.value)}>{classes.map(item => <option key={item}>{item}</option>)}</select></label></div><span className="result-count">{filteredCount} matching slots</span></div>
