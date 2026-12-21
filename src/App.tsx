@@ -226,7 +226,25 @@ function App() {
     setEditing({ day, index, item });
     setDraft({ ...item });
   };
-  const handleGenerate = () => setNotice("Demo mode: timetable generation will be connected to the Java scheduling engine in a later phase.");
+  const handleExport = () => {
+    const rows: (string | number)[][] = [
+      ["SMART ACADEMIC TIMETABLE"],
+      ["Class", selectedClass],
+      ["Academic year", academicYear],
+      [],
+      ["Day Order", "Period", "Time", "Subject", "Faculty", "Room", "Locked"],
+      ...days.flatMap(day => (schedule[day] ?? []).map((item, index) => [
+        day, "H" + (index + 1), periods[index]?.time ?? "", item.subject, item.faculty, item.room, item.locked ? "Yes" : "No"
+      ]))
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    sheet["!cols"] = [{ wch: 15 }, { wch: 10 }, { wch: 24 }, { wch: 26 }, { wch: 22 }, { wch: 16 }, { wch: 10 }];
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, "Timetable");
+    XLSX.writeFile(book, "ComSR_Timetable_" + selectedClass.replace(/[^a-z0-9]+/gi, "_") + ".xlsx");
+    setNotice("Excel timetable exported for " + selectedClass + ".");
+  };
+  const handleGenerate = () => setNotice("The timetable generation engine is not connected in this frontend milestone. Your current timetable has not been changed.");
   const saveDraft = () => {
     if (!editing || !draft) return;
     const repairs: RepairPreview[] = [];
@@ -324,7 +342,7 @@ function App() {
         <div className="page-content">
           <section className="welcome-row">
             <div><div className="eyebrow"><Sparkles size={14} /> YOUR DEPARTMENT AT A GLANCE</div><h1>{active === "Timetable" ? "Timetable workspace" : active === "Subjects" ? "Manage class subjects" : "Good afternoon, Admin"}<span>.</span></h1><p>{active === "Timetable" ? "Review assignments, filter the schedule and edit individual slots." : active === "Subjects" ? "Set weekly subject hours and distribute teaching periods across assigned staff." : "Here’s what’s happening with your academic schedule today."}</p></div>
-            <div className="welcome-actions"><button className="btn-soft" onClick={() => setNotice("PDF and Excel export will be connected after backend integration.")}><Download size={16} /> Export</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
+            <div className="welcome-actions"><button className="btn-soft" onClick={handleExport}><Download size={16} /> Export Excel</button><button className="btn-primary" onClick={handleGenerate}><WandSparkles size={16} /> Generate timetable</button></div>
           </section>
           {notice && <div className="notice-banner" role="status">{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
           {active === "Overview" && <section className="stats-grid">
